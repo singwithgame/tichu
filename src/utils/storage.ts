@@ -1,4 +1,4 @@
-// 오프라인 로컬 저장소 관리: 진행 중인 매치 자동 저장, 좌석별 난이도, 효과음 설정, 로컬 전적 통계
+// 오프라인 로컬 저장소 관리: 진행 중인 매치 자동 저장, 좌석별 난이도, 게임 설정, 로컬 전적 통계
 
 import type { GameState, LocalStats, SeatDifficulties } from '../engine/types';
 
@@ -8,8 +8,22 @@ const KEYS = {
   PREFS: 'solo-tichu:prefs:v1',
 } as const;
 
+/** AI 플레이 후 다음 차례로 넘어가기 전 대기 시간 선택지(ms) */
+export type AiDelayOption = 700 | 1300 | 2000 | 2800;
+
+export const AI_DELAY_OPTIONS: ReadonlyArray<{ value: AiDelayOption; label: string; sec: string }> = [
+  { value: 700, label: '빠름', sec: '0.7초' },
+  { value: 1300, label: '보통', sec: '1.3초' },
+  { value: 2000, label: '느림', sec: '2.0초' },
+  { value: 2800, label: '아주 느림', sec: '2.8초' },
+] as const;
+
 export interface UserPreferences {
   soundEnabled: boolean;
+  /** AI 행동 간 대기 시간(ms) */
+  aiDelayMs: AiDelayOption;
+  /** 진행 중 테이블 바닥 트릭 점수 표시 여부 */
+  showTrickPoints: boolean;
   defaultDifficulties: SeatDifficulties;
 }
 
@@ -21,6 +35,8 @@ export const DEFAULT_DIFFICULTIES: SeatDifficulties = {
 
 export const DEFAULT_PREFS: UserPreferences = {
   soundEnabled: true,
+  aiDelayMs: 1300,
+  showTrickPoints: false,
   defaultDifficulties: { ...DEFAULT_DIFFICULTIES },
 };
 
@@ -61,6 +77,13 @@ function safeRemoveItem(key: string): void {
   }
 }
 
+function normalizeAiDelay(val: unknown): AiDelayOption {
+  if (val === 700 || val === 1300 || val === 2000 || val === 2800) {
+    return val;
+  }
+  return DEFAULT_PREFS.aiDelayMs;
+}
+
 /** 진행 중인 매치 상태 저장 */
 export function saveGameState(state: GameState): void {
   safeSetItem(KEYS.SAVED_GAME, JSON.stringify(state));
@@ -86,14 +109,21 @@ export function clearSavedGameState(): void {
   safeRemoveItem(KEYS.SAVED_GAME);
 }
 
-/** 사용자 설정(효과음, 기본 좌석 난이도) 불러오기 */
+/** 사용자 설정(효과음, AI 대기 시간, 트릭 점수 표시, 기본 좌석 난이도) 불러오기 */
 export function loadPreferences(): UserPreferences {
   const raw = safeGetItem(KEYS.PREFS);
-  if (!raw) return { ...DEFAULT_PREFS, defaultDifficulties: { ...DEFAULT_DIFFICULTIES } };
+  if (!raw) {
+    return {
+      ...DEFAULT_PREFS,
+      defaultDifficulties: { ...DEFAULT_DIFFICULTIES },
+    };
+  }
   try {
     const parsed = JSON.parse(raw) as Partial<UserPreferences>;
     return {
-      soundEnabled: parsed.soundEnabled ?? true,
+      soundEnabled: parsed.soundEnabled ?? DEFAULT_PREFS.soundEnabled,
+      aiDelayMs: normalizeAiDelay(parsed.aiDelayMs),
+      showTrickPoints: parsed.showTrickPoints ?? DEFAULT_PREFS.showTrickPoints,
       defaultDifficulties: {
         1: parsed.defaultDifficulties?.[1] ?? 'normal',
         2: parsed.defaultDifficulties?.[2] ?? 'normal',
@@ -101,7 +131,10 @@ export function loadPreferences(): UserPreferences {
       },
     };
   } catch {
-    return { ...DEFAULT_PREFS, defaultDifficulties: { ...DEFAULT_DIFFICULTIES } };
+    return {
+      ...DEFAULT_PREFS,
+      defaultDifficulties: { ...DEFAULT_DIFFICULTIES },
+    };
   }
 }
 

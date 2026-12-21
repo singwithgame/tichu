@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { GameTable } from './components/GameTable';
+import { InstallModal } from './components/InstallModal';
+import type { BeforeInstallPromptEvent } from './components/InstallModal';
+import { SettingsModal } from './components/SettingsControls';
 import { StartScreen } from './components/StartScreen';
 import { StatsModal } from './components/StatsModal';
 import { createMatch } from './engine/game';
@@ -15,6 +18,7 @@ import {
   saveGameState,
   savePreferences,
 } from './utils/storage';
+import type { AiDelayOption } from './utils/storage';
 
 export function App() {
   const [prefs, setPrefs] = useState(() => loadPreferences());
@@ -22,8 +26,37 @@ export function App() {
   const [savedGame, setSavedGame] = useState<GameState | null>(() => loadSavedGameState());
   const [activeGame, setActiveGame] = useState<GameState | null>(null);
   const [statsOpen, setStatsOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [installOpen, setInstallOpen] = useState(false);
+  const [deferredInstallPrompt, setDeferredInstallPrompt] =
+    useState<BeforeInstallPromptEvent | null>(null);
+  const [isStandalone, setIsStandalone] = useState(false);
 
-  // 효과음 설정 동기화
+  // PWA 설치 프롬프트 및 이미 설치된 상태 감지
+  useEffect(() => {
+    const standalone =
+      window.matchMedia('(display-mode: standalone)').matches ||
+      (window.navigator as Navigator & { standalone?: boolean }).standalone === true;
+    setIsStandalone(standalone);
+
+    const handleBeforeInstall = (e: Event) => {
+      e.preventDefault();
+      setDeferredInstallPrompt(e as BeforeInstallPromptEvent);
+    };
+    const handleAppInstalled = () => {
+      setIsStandalone(true);
+      setDeferredInstallPrompt(null);
+    };
+
+    window.addEventListener('beforeinstallprompt', handleBeforeInstall);
+    window.addEventListener('appinstalled', handleAppInstalled);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', handleBeforeInstall);
+      window.removeEventListener('appinstalled', handleAppInstalled);
+    };
+  }, []);
+
+  // 효과음 및 사용자 설정 동기화
   useEffect(() => {
     soundEngine.setEnabled(prefs.soundEnabled);
     savePreferences(prefs);
@@ -65,6 +98,28 @@ export function App() {
     }));
   };
 
+  const handleChangeAiDelay = (ms: AiDelayOption) => {
+    setPrefs((prev) => ({ ...prev, aiDelayMs: ms }));
+  };
+
+  const handleToggleTrickPoints = () => {
+    setPrefs((prev) => ({ ...prev, showTrickPoints: !prev.showTrickPoints }));
+  };
+
+  const handleToggleSound = () => {
+    setPrefs((prev) => ({ ...prev, soundEnabled: !prev.soundEnabled }));
+  };
+
+  const handleDirectInstall = async () => {
+    if (!deferredInstallPrompt) return;
+    await deferredInstallPrompt.prompt();
+    const result = await deferredInstallPrompt.userChoice;
+    if (result.outcome === 'accepted') {
+      setDeferredInstallPrompt(null);
+      setInstallOpen(false);
+    }
+  };
+
   const handleStartNewMatch = () => {
     soundEngine.playSelect();
     const fresh = createMatch(prefs.defaultDifficulties);
@@ -87,10 +142,6 @@ export function App() {
     setActiveGame(null);
   };
 
-  const handleToggleSound = () => {
-    setPrefs((prev) => ({ ...prev, soundEnabled: !prev.soundEnabled }));
-  };
-
   const handleResetStats = () => {
     const fresh = resetStats();
     setStats(fresh);
@@ -100,27 +151,47 @@ export function App() {
     <>
       {activeGame === null ? (
         <StartScreen
-          difficulties={prefs.defaultDifficulties}
+          prefs={prefs}
           savedGame={savedGame}
-          soundEnabled={prefs.soundEnabled}
+          isStandalone={isStandalone}
           onChangeDifficulty={handleChangeDifficulty}
           onApplyPreset={handleApplyPreset}
+          onChangeAiDelay={handleChangeAiDelay}
+          onToggleTrickPoints={handleToggleTrickPoints}
+          onToggleSound={handleToggleSound}
           onStartNewMatch={handleStartNewMatch}
           onResumeMatch={handleResumeMatch}
-          onToggleSound={handleToggleSound}
           onOpenStats={() => setStatsOpen(true)}
+          onOpenInstall={() => setInstallOpen(true)}
         />
       ) : (
         <GameTable
           game={activeGame}
-          soundEnabled={prefs.soundEnabled}
+          prefs={prefs}
           onUpdateGame={handleGameStateChange}
           onStartNewMatch={handleStartNewMatch}
           onReturnHome={handleReturnHome}
-          onToggleSound={handleToggleSound}
+          onOpenSettings={() => setSettingsOpen(true)}
           onOpenStats={() => setStatsOpen(true)}
         />
       )}
+
+      <SettingsModal
+        open={settingsOpen}
+        prefs={prefs}
+        onChangeAiDelay={handleChangeAiDelay}
+        onToggleTrickPoints={handleToggleTrickPoints}
+        onToggleSound={handleToggleSound}
+        onClose={() => setSettingsOpen(false)}
+      />
+
+      <InstallModal
+        open={installOpen}
+        isStandalone={isStandalone}
+        canDirectInstall={deferredInstallPrompt !== null}
+        onDirectInstall={handleDirectInstall}
+        onClose={() => setInstallOpen(false)}
+      />
 
       <StatsModal
         open={statsOpen}

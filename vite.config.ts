@@ -14,9 +14,9 @@ export default defineConfig({
       // workbox.globPatterns가 dist 내 모든 코드·아이콘·57장 카드 WebP를 중복 없이 자동 프리캐싱합니다.
       includeAssets: [],
       manifest: {
-        name: '솔로 티츄 — 오프라인 공식 티츄',
-        short_name: '솔로 티츄',
-        description: '광고 없이 혼자서 오프라인으로 즐기는 100% 공식 룰 티츄 게임',
+        name: 'SOLO TICHU',
+        short_name: 'SOLO TICHU',
+        description: '혼자서 오프라인으로 즐기는 티츄 게임',
         lang: 'ko',
         theme_color: '#0e1116',
         background_color: '#0e1116',

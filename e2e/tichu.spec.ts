@@ -38,9 +38,26 @@ test.describe('솔로 티츄 E2E 실전 검증', () => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto('/');
 
-    // 시작 화면 & 전적 모달 확인
+    // 시작 화면: 불필요한 문구 없음, 설치 안내 및 전적 모달, 방 설정 확인
     await expect(page.getByRole('heading', { name: 'SOLO TICHU' })).toBeVisible();
+    await expect(page.locator('body')).not.toContainText('광고 없이');
+    await expect(page.locator('body')).not.toContainText('100% 공식 룰');
     await assertAllImagesLoaded(page);
+
+    // 앱 설치 안내 모달 열기/닫기
+    await page.getByTestId('open-install-btn').click();
+    await expect(page.getByRole('heading', { name: '앱 설치 안내' })).toBeVisible();
+    await page.getByRole('button', { name: '닫기' }).first().click();
+
+    // 방 만들기 설정에서 AI 대기 시간(빠름 0.7초) 및 트릭 점수 표시 조정
+    const startScope = page.locator('.start-screen');
+    await startScope.getByTestId('ai-delay-700').click();
+    await expect(startScope.getByTestId('ai-delay-700')).toHaveAttribute('aria-pressed', 'true');
+    await startScope.getByTestId('toggle-trick-points').click();
+    await expect(startScope.getByTestId('toggle-trick-points')).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
 
     // 도전 모드 프리셋 선택 (파트너 입문 + 상대 어려움)
     await page.getByRole('button', { name: /도전 모드/ }).click();
@@ -86,9 +103,17 @@ test.describe('솔로 티츄 E2E 실전 검증', () => {
     await expect(page.getByRole('heading', { name: '교환으로 받은 카드' })).toBeVisible();
     await page.getByTestId('start-round-play-btn').click();
 
-    // 본 게임 진입 확인 & 내 차례가 오거나 AI가 진행하는지 확인
+    // 본 게임 진입 확인: 좌·우·상단 카드 뒷면 팬 및 게임 중 설정 모달 확인
     await expect(page.locator('.game-layout')).toHaveAttribute('data-phase', 'playing');
-    await page.waitForTimeout(1500);
+    await expect(page.getByTestId('edge-fan-1')).toBeVisible();
+    await expect(page.getByTestId('edge-fan-2')).toBeVisible();
+    await expect(page.getByTestId('edge-fan-3')).toBeVisible();
+
+    await page.getByTestId('open-settings-btn').click();
+    await expect(page.getByRole('heading', { name: '게임 설정' })).toBeVisible();
+    await page.getByRole('button', { name: '완료' }).click();
+
+    await page.waitForTimeout(1600);
     await assertAllImagesLoaded(page);
     await page.screenshot({ path: `${SCREENSHOT_DIR}/e2e-playing-desktop.png` });
 
@@ -140,7 +165,15 @@ test.describe('솔로 티츄 E2E 실전 검증', () => {
     await handCards.nth(1).click();
     await page.getByTestId('exchange-confirm-btn').click();
     await page.getByTestId('start-round-play-btn').click();
-    await page.waitForTimeout(1000);
+    await page.waitForTimeout(1400);
+
+    // 모바일 패스·내기 중앙 대형 버튼 크기 및 좌·우·상단 카드 뒷면 팬 확인
+    const playBtnBox = await page.getByTestId('play-btn').boundingBox();
+    expect(playBtnBox?.height ?? 0).toBeGreaterThanOrEqual(42);
+    await expect(page.getByTestId('edge-fan-2')).toBeVisible();
+    await expect(page.getByTestId('edge-fan-3')).toBeVisible();
+    await expect(page.getByTestId('edge-fan-1')).toBeVisible();
+
     await assertAllImagesLoaded(page);
     await page.screenshot({ path: `${SCREENSHOT_DIR}/e2e-playing-mobile.png` });
 
@@ -455,14 +488,14 @@ test.describe('솔로 티츄 E2E 실전 검증', () => {
 
     // AI들(최대 5 이하 패만 보유)이 전원 패스해 내 선공으로 돌아옴 → 용 플레이 → 용 양도 모달 확인!
     await expect(page.getByTestId('turn-status-hint')).toContainText('내 선공 차례', {
-      timeout: 6000,
+      timeout: 9000,
     });
     await page.locator('[data-card-id="special-dragon"]').click();
     await page.getByTestId('play-btn').click();
 
     // AI 전원 패스 후 용 트릭 양도 모달 노출 검증
     await expect(page.getByRole('heading', { name: '용(Dragon) 트릭 양도' })).toBeVisible({
-      timeout: 6000,
+      timeout: 9000,
     });
     await page.getByTestId('dragon-gift-3').click();
     await expect(page.getByRole('heading', { name: '용(Dragon) 트릭 양도' })).toBeHidden();

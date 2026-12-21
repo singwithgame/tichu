@@ -1,16 +1,21 @@
-import { BarChart3, Play, RotateCcw, Sparkles, Volume2, VolumeX } from 'lucide-react';
+import { BarChart3, Download, Play, RotateCcw, Sparkles } from 'lucide-react';
 import type { Difficulty, GameState, SeatDifficulties } from '../engine/types';
+import type { AiDelayOption, UserPreferences } from '../utils/storage';
+import { SettingsFields } from './SettingsControls';
 
 interface StartScreenProps {
-  difficulties: SeatDifficulties;
+  prefs: UserPreferences;
   savedGame: GameState | null;
-  soundEnabled: boolean;
+  isStandalone: boolean;
   onChangeDifficulty: (seat: 1 | 2 | 3, diff: Difficulty) => void;
   onApplyPreset: (preset: SeatDifficulties) => void;
+  onChangeAiDelay: (ms: AiDelayOption) => void;
+  onToggleTrickPoints: () => void;
+  onToggleSound: () => void;
   onStartNewMatch: () => void;
   onResumeMatch: () => void;
-  onToggleSound: () => void;
   onOpenStats: () => void;
+  onOpenInstall: () => void;
 }
 
 const DIFF_OPTIONS: Array<{ value: Difficulty; label: string }> = [
@@ -51,62 +56,64 @@ function isSameConfig(a: SeatDifficulties, b: SeatDifficulties): boolean {
 }
 
 export function StartScreen({
-  difficulties,
+  prefs,
   savedGame,
-  soundEnabled,
+  isStandalone,
   onChangeDifficulty,
   onApplyPreset,
+  onChangeAiDelay,
+  onToggleTrickPoints,
+  onToggleSound,
   onStartNewMatch,
   onResumeMatch,
-  onToggleSound,
   onOpenStats,
+  onOpenInstall,
 }: StartScreenProps) {
   const base = import.meta.env.BASE_URL;
+  const difficulties = prefs.defaultDifficulties;
   const hasActiveSavedMatch = savedGame !== null && savedGame.phase !== 'match_over';
 
   return (
     <main className="start-screen">
       <div className="start-shell">
-        {/* 상단 미니 유틸 바 */}
+        {/* 상단 유틸 바 */}
         <header className="start-topbar">
-          <span className="start-badge">100% 공식 룰 · 1000점 매치</span>
+          <div className="start-topbar__brand">
+            <div className="start-hero__crest" aria-hidden="true">
+              <img
+                src={`${base}cards/card-back.webp`}
+                alt=""
+                className="start-hero__card-img"
+              />
+            </div>
+            <div>
+              <h1 className="start-title">SOLO TICHU</h1>
+              <span className="start-subtitle">1000점 매치</span>
+            </div>
+          </div>
+
           <div className="start-topbar__actions">
-            <button
-              type="button"
-              className="icon-btn"
-              onClick={onToggleSound}
-              aria-label={soundEnabled ? '효과음 끄기' : '효과음 켜기'}
-              title={soundEnabled ? '효과음 켜짐' : '효과음 꺼짐'}
-            >
-              {soundEnabled ? <Volume2 size={18} /> : <VolumeX size={18} />}
-            </button>
+            {!isStandalone && (
+              <button
+                type="button"
+                className="icon-btn icon-btn--text"
+                onClick={onOpenInstall}
+                data-testid="open-install-btn"
+              >
+                <Download size={16} />
+                <span>설치 안내</span>
+              </button>
+            )}
             <button
               type="button"
               className="icon-btn icon-btn--text"
               onClick={onOpenStats}
             >
-              <BarChart3 size={17} />
+              <BarChart3 size={16} />
               <span>전적</span>
             </button>
           </div>
         </header>
-
-        {/* 히어로 영역 */}
-        <section className="start-hero">
-          <div className="start-hero__crest" aria-hidden="true">
-            <img
-              src={`${base}cards/card-back.webp`}
-              alt=""
-              className="start-hero__card-img"
-            />
-          </div>
-          <div className="start-hero__copy">
-            <h1 className="start-title">SOLO TICHU</h1>
-            <p className="start-subtitle">
-              광고 없이 · 오프라인으로 즐기는 나만의 티츄 테이블
-            </p>
-          </div>
-        </section>
 
         {/* 진행 중 게임 이어하기 카드 */}
         {hasActiveSavedMatch && savedGame && (
@@ -133,10 +140,8 @@ export function StartScreen({
         <section className="difficulty-panel" aria-label="좌석별 AI 난이도 설정">
           <div className="panel-heading">
             <h2>좌석별 AI 난이도</h2>
-            <span className="panel-heading__note">모든 AI는 패를 훔쳐보지 않고 공정하게 판단합니다</span>
           </div>
 
-          {/* 원클릭 프리셋 */}
           <div className="preset-grid">
             {PRESETS.map((preset) => {
               const active = isSameConfig(difficulties, preset.config);
@@ -158,7 +163,6 @@ export function StartScreen({
             })}
           </div>
 
-          {/* 개별 좌석 다이얼 */}
           <div className="seat-config-list">
             {(
               [
@@ -198,6 +202,19 @@ export function StartScreen({
           </div>
         </section>
 
+        {/* 방 만들기 게임 설정 (게임 중 설정과 동일한 항목) */}
+        <section className="difficulty-panel" aria-label="게임 설정">
+          <div className="panel-heading">
+            <h2>게임 설정</h2>
+          </div>
+          <SettingsFields
+            prefs={prefs}
+            onChangeAiDelay={onChangeAiDelay}
+            onToggleTrickPoints={onToggleTrickPoints}
+            onToggleSound={onToggleSound}
+          />
+        </section>
+
         {/* 시작 CTA */}
         <div className="start-cta-wrap">
           <button
@@ -207,7 +224,7 @@ export function StartScreen({
             data-testid="start-new-match-btn"
           >
             <Play size={18} />
-            <span>새 1000점 매치 시작</span>
+            <span>새 매치 시작</span>
           </button>
         </div>
       </div>

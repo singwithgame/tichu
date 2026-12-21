@@ -257,51 +257,41 @@ button {
   inline-size: min(540px, 100%);
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 12px;
 }
 
 .start-topbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-}
-
-.start-badge {
-  font-size: 0.76rem;
-  font-weight: 600;
-  color: var(--gold);
-  background: rgba(216, 178, 106, 0.1);
-  border: 1px solid var(--border-subtle);
-  padding: 5px 10px;
-  border-radius: 999px;
-}
-
-.start-topbar__actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.start-hero {
-  display: flex;
-  align-items: center;
-  gap: 18px;
-  padding: 18px 20px;
+  gap: 12px;
+  padding: 12px 14px;
   border-radius: var(--radius-lg);
   background: linear-gradient(145deg, rgba(23, 31, 46, 0.92), rgba(15, 20, 30, 0.95));
   border: 1px solid var(--border-subtle);
   box-shadow: var(--shadow-panel);
 }
 
+.start-topbar__brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.start-topbar__actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .start-hero__crest {
   flex: 0 0 auto;
-  inline-size: 62px;
+  inline-size: 42px;
   aspect-ratio: 2 / 3;
-  border-radius: 8px;
+  border-radius: 6px;
   overflow: clip;
   border: 1px solid var(--border-strong);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
 }
 
 .start-hero__card-img {
@@ -312,17 +302,18 @@ button {
 
 .start-title {
   margin: 0;
-  font-size: clamp(1.45rem, 4.5vw, 1.9rem);
+  font-size: clamp(1.2rem, 4vw, 1.5rem);
   font-weight: 800;
   letter-spacing: 0.08em;
   color: var(--gold-bright);
+  line-height: 1.1;
 }
 
 .start-subtitle {
-  margin: 6px 0 0;
-  font-size: 0.88rem;
+  display: block;
+  margin-block-start: 3px;
+  font-size: 0.78rem;
   color: var(--text-secondary);
-  line-height: 1.45;
 }
 
 .resume-card {
@@ -361,8 +352,8 @@ button {
 .difficulty-panel {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  padding: 18px;
+  gap: 11px;
+  padding: 14px 16px;
   border-radius: var(--radius-lg);
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
@@ -479,20 +470,157 @@ button {
   padding: 2px;
 }
 
+.seg-group--4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  inline-size: 100%;
+}
+
 .seg-btn {
   border: 0;
   background: transparent;
   color: var(--text-secondary);
-  padding: 5px 10px;
+  padding: 6px 8px;
   font-size: 0.78rem;
   font-weight: 600;
   border-radius: 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
   transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.seg-btn__main {
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.seg-btn__sub {
+  font-size: 0.68rem;
+  opacity: 0.78;
 }
 
 .seg-btn.is-selected {
   background: var(--gold);
   color: #10141c;
+}
+
+/* 설정 항목 공통 스타일 (시작 화면 & 게임 중 설정 모달) */
+.settings-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.setting-row--stack {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.setting-row__info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.setting-row__label {
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.setting-row__desc {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.toggle-switch {
+  position: relative;
+  flex: 0 0 auto;
+  inline-size: 46px;
+  block-size: 26px;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  background: rgba(11, 14, 20, 0.85);
+  padding: 2px;
+  transition: background-color 0.18s ease, border-color 0.18s ease;
+}
+
+.toggle-switch.is-on {
+  background: rgba(216, 178, 106, 0.28);
+  border-color: var(--gold);
+}
+
+.toggle-switch__thumb {
+  display: block;
+  inline-size: 20px;
+  block-size: 20px;
+  border-radius: 50%;
+  background: var(--text-secondary);
+  transition: transform 0.18s ease, background-color 0.18s ease;
+}
+
+.toggle-switch.is-on .toggle-switch__thumb {
+  transform: translateX(20px);
+  background: var(--gold-bright);
+}
+
+/* 앱 설치 안내 모달 */
+.install-installed {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px;
+  border-radius: var(--radius-md);
+  background: rgba(82, 198, 155, 0.12);
+  border: 1px solid rgba(82, 198, 155, 0.4);
+  color: var(--our-accent);
+}
+
+.install-installed p {
+  margin: 4px 0 0;
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+}
+
+.install-guide-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.install-guide-card {
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: rgba(11, 14, 20, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.install-guide-card__head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.88rem;
+  color: var(--gold-bright);
+  margin-block-end: 8px;
+}
+
+.install-guide-card ol {
+  margin: 0;
+  padding-inline-start: 18px;
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+  line-height: 1.55;
 }
 
 /* ==========================================================================
@@ -528,26 +656,31 @@ button {
 .scoreboard {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 4px 12px;
+  gap: 8px;
+  padding: 4px 10px;
   border-radius: 999px;
   background: rgba(23, 31, 46, 0.9);
   border: 1px solid var(--border-subtle);
+  white-space: nowrap;
+  flex-shrink: 1;
+  min-inline-size: 0;
 }
 
 .scoreboard__team {
   display: flex;
   align-items: baseline;
-  gap: 6px;
+  gap: 4px;
+  white-space: nowrap;
 }
 
 .scoreboard__label {
-  font-size: 0.74rem;
+  font-size: 0.72rem;
   color: var(--text-secondary);
+  white-space: nowrap;
 }
 
 .scoreboard__val {
-  font-size: 1rem;
+  font-size: 0.95rem;
   font-variant-numeric: tabular-nums;
 }
 
@@ -562,30 +695,51 @@ button {
 .scoreboard__mid {
   display: flex;
   align-items: baseline;
-  gap: 3px;
-  padding-inline: 8px;
+  gap: 2px;
+  padding-inline: 6px;
   border-inline: 1px solid rgba(255, 255, 255, 0.08);
+  white-space: nowrap;
 }
 
 .scoreboard__round {
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   font-weight: 700;
   color: var(--gold);
 }
 
 .scoreboard__target {
-  font-size: 0.7rem;
+  font-size: 0.68rem;
   color: var(--text-muted);
 }
 
 .wish-chip {
-  font-size: 0.78rem;
+  font-size: 0.74rem;
   font-weight: 700;
-  padding: 5px 10px;
+  padding: 4px 8px;
   border-radius: 999px;
   background: rgba(216, 178, 106, 0.18);
   color: var(--gold-bright);
   border: 1px solid var(--gold);
+  white-space: nowrap;
+}
+
+@media (max-width: 460px) {
+  .scoreboard__target {
+    display: none;
+  }
+
+  .scoreboard__label {
+    font-size: 0.68rem;
+  }
+
+  .game-header {
+    gap: 6px;
+    padding-inline: 8px;
+  }
+
+  .combo-status {
+    font-size: 0.76rem;
+  }
 }
 
 /* 테이블 메인 영역 (모바일 세로 기본: 상단 3AI 일렬 + 중앙 테이블) */
@@ -677,7 +831,7 @@ button {
   color: var(--text-secondary);
 }
 
-/* 중앙 펠트 무대 */
+/* 중앙 펠트 무대 (overflow: clip으로 좌·우·상단 카드 뒷면 팬의 바깥쪽을 깔끔히 클리핑) */
 .table-center {
   grid-area: center;
   display: flex;
@@ -686,10 +840,94 @@ button {
   justify-content: center;
   min-block-size: 0;
   position: relative;
+  overflow: clip;
   border-radius: var(--radius-lg);
-  border: 1px solid rgba(216, 178, 106, 0.1);
+  border: 1px solid rgba(216, 178, 106, 0.12);
   background: radial-gradient(circle at 50% 45%, rgba(28, 41, 60, 0.45), rgba(12, 16, 24, 0.35));
-  padding: 10px;
+  padding: 20px 22px 10px;
+}
+
+/* ==========================================================================
+   좌·우·상단 상대/파트너 장수별 카드 뒷면 팬
+   - 모바일 세로: 테두리에서 끄트머리(~14px)만 깔끔하게 노출
+   - PC / 가로: 절반(~36px)이 테이블 안쪽으로 자연스럽게 노출
+   ========================================================================== */
+
+.edge-fan {
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.edge-fan__card {
+  position: relative;
+  display: block;
+  flex: 0 0 auto;
+  border-radius: 4px;
+  overflow: clip;
+  border: 1px solid rgba(216, 178, 106, 0.55);
+  background: #121722;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.55);
+}
+
+.edge-fan__img {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+
+/* 상단(파트너): 가로 나열, 모바일은 아래쪽 끄트머리 13px만 노출 */
+.edge-fan--top {
+  inset-block-start: -29px;
+  inset-inline-start: 50%;
+  transform: translateX(-50%);
+  flex-direction: row;
+}
+
+.edge-fan--top .edge-fan__card {
+  inline-size: 28px;
+  block-size: 42px;
+}
+
+.edge-fan--top .edge-fan__card + .edge-fan__card {
+  margin-inline-start: -11px;
+}
+
+/* 좌측(왼쪽 상대) & 우측(오른쪽 상대): 세로 나열(가로 눕힌 카드), 모바일은 끄트머리 13px만 노출 */
+.edge-fan--left {
+  inset-inline-start: -29px;
+  inset-block-start: 50%;
+  transform: translateY(-50%);
+  flex-direction: column;
+}
+
+.edge-fan--right {
+  inset-inline-end: -29px;
+  inset-block-start: 50%;
+  transform: translateY(-50%);
+  flex-direction: column;
+}
+
+.edge-fan--left .edge-fan__card,
+.edge-fan--right .edge-fan__card {
+  inline-size: 42px;
+  block-size: 28px;
+}
+
+.edge-fan--left .edge-fan__card + .edge-fan__card,
+.edge-fan--right .edge-fan__card + .edge-fan__card {
+  margin-block-start: -12px;
+}
+
+.edge-fan--left .edge-fan__img {
+  transform: rotate(90deg) scale(1.5);
+}
+
+.edge-fan--right .edge-fan__img {
+  transform: rotate(-90deg) scale(1.5);
 }
 
 .phase-panel {
@@ -829,10 +1067,10 @@ button {
   will-change: transform, opacity;
 }
 
-/* 트릭 주인 좌석을 가리키는 미니멀 4방향 포인터 (PC · 모바일 동일: 위 파트너 / 좌·우 상대 / 아래 나) */
+/* 4방향 고정 포인터 (카드 뒷면 팬 안쪽에 깔끔하게 위치해 겹침 방지) */
 .trick-owner-pointer {
   position: absolute;
-  z-index: 4;
+  z-index: 6;
   pointer-events: none;
   display: flex;
   align-items: center;
@@ -845,13 +1083,12 @@ button {
   inline-size: 16px;
   block-size: 10px;
   background: var(--gold-bright);
-  filter: drop-shadow(0 0 8px rgba(242, 211, 148, 0.55));
+  filter: drop-shadow(0 0 8px rgba(242, 211, 148, 0.65));
   clip-path: polygon(50% 0%, 100% 100%, 0% 100%);
 }
 
-/* 4방향 고정 포인터 (테이블 펠트 안쪽 경계에 깔끔히 밀착해 어느 화면에서도 잘림 방지) */
 .trick-owner-pointer--seat-2 {
-  inset-block-start: 6px;
+  inset-block-start: 17px;
   inset-inline-start: 50%;
   transform: translateX(-50%);
 }
@@ -864,13 +1101,13 @@ button {
 
 .trick-owner-pointer--seat-3 {
   inset-block-start: 50%;
-  inset-inline-start: 4px;
+  inset-inline-start: 16px;
   transform: translateY(-50%) rotate(-90deg);
 }
 
 .trick-owner-pointer--seat-1 {
   inset-block-start: 50%;
-  inset-inline-end: 4px;
+  inset-inline-end: 16px;
   transform: translateY(-50%) rotate(90deg);
 }
 
@@ -1052,7 +1289,7 @@ button {
   box-shadow: inset 0 2px 0 rgba(216, 178, 106, 0.35);
 }
 
-.player-controls {
+.player-meta-bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -1073,8 +1310,8 @@ button {
 }
 
 .combo-status {
-  flex: 1 1 160px;
-  text-align: center;
+  flex: 1 1 140px;
+  text-align: right;
   font-size: 0.82rem;
   font-weight: 600;
   min-inline-size: 0;
@@ -1100,11 +1337,30 @@ button {
   color: var(--our-accent);
 }
 
-.player-controls__actions {
+/* 손패 바로 위 중앙 대형 패스 · 내기 액션 바 (모바일 엄지 조작 최적화) */
+.play-action-bar {
   display: flex;
   align-items: center;
-  gap: 6px;
-  margin-inline-start: auto;
+  justify-content: center;
+  gap: 10px;
+  padding-block: 2px;
+}
+
+.btn--play-main {
+  min-block-size: 44px;
+  min-inline-size: 112px;
+  padding: 10px 22px;
+  font-size: 0.98rem;
+  font-weight: 700;
+  border-radius: 10px;
+}
+
+.btn--play-side {
+  min-block-size: 44px;
+  padding: 10px 14px;
+  font-size: 0.86rem;
+  font-weight: 700;
+  border-radius: 10px;
 }
 
 /* 손패 배치 — 모바일 세로 기본: 최대 7열 2줄 그리드 (겹침 0%, 오터치 0%) */
@@ -1149,7 +1405,70 @@ button {
 
   .table-center {
     block-size: 100%;
-    min-block-size: 220px;
+    min-block-size: 240px;
+    padding: 46px 56px 18px;
+  }
+
+  /* PC / 가로: 카드 뒷면이 절반 정도(~36px) 테이블 안쪽으로 시원하게 보이도록 확대 */
+  .edge-fan--top {
+    inset-block-start: -36px;
+  }
+
+  .edge-fan--top .edge-fan__card {
+    inline-size: 48px;
+    block-size: 72px;
+    border-radius: 6px;
+  }
+
+  .edge-fan--top .edge-fan__card + .edge-fan__card {
+    margin-inline-start: -22px;
+  }
+
+  .edge-fan--left {
+    inset-inline-start: -36px;
+  }
+
+  .edge-fan--right {
+    inset-inline-end: -36px;
+  }
+
+  .edge-fan--left .edge-fan__card,
+  .edge-fan--right .edge-fan__card {
+    inline-size: 72px;
+    block-size: 48px;
+    border-radius: 6px;
+  }
+
+  .edge-fan--left .edge-fan__card + .edge-fan__card,
+  .edge-fan--right .edge-fan__card + .edge-fan__card {
+    margin-block-start: -28px;
+  }
+
+  .trick-owner-pointer--seat-2 {
+    inset-block-start: 42px;
+  }
+
+  .trick-owner-pointer--seat-3 {
+    inset-inline-start: 42px;
+  }
+
+  .trick-owner-pointer--seat-1 {
+    inset-inline-end: 42px;
+  }
+
+  .combo-status {
+    text-align: center;
+  }
+
+  .btn--play-main {
+    min-block-size: 40px;
+    min-inline-size: 124px;
+    padding: 9px 24px;
+    font-size: 0.94rem;
+  }
+
+  .btn--play-side {
+    min-block-size: 40px;
   }
 
   .player-dock {

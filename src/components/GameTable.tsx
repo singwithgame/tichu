@@ -4,9 +4,8 @@ import {
   BarChart3,
   Flame,
   Home,
+  Settings,
   Sparkles,
-  Volume2,
-  VolumeX,
 } from 'lucide-react';
 import {
   buildAiView,
@@ -49,16 +48,17 @@ import type {
   Seat,
 } from '../engine/types';
 import { soundEngine } from '../utils/sound';
+import type { UserPreferences } from '../utils/storage';
 import { CardView } from './CardView';
 import { ModalDialog } from './ModalDialog';
 
 interface GameTableProps {
   game: GameState;
-  soundEnabled: boolean;
+  prefs: UserPreferences;
   onUpdateGame: (next: GameState) => void;
   onStartNewMatch: () => void;
   onReturnHome: () => void;
-  onToggleSound: () => void;
+  onOpenSettings: () => void;
   onOpenStats: () => void;
 }
 
@@ -71,19 +71,19 @@ const DIFF_LABEL_KO: Record<Difficulty, string> = {
 const WISH_RANKS = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14] as const;
 
 const BOMB_WINDOW_MS = 2800;
-const AI_STEP_DELAY_MS = 620;
 
 type ExchangeSlotKey = 'left' | 'partner' | 'right';
 
 export function GameTable({
   game,
-  soundEnabled,
+  prefs,
   onUpdateGame,
   onStartNewMatch,
   onReturnHome,
-  onToggleSound,
+  onOpenSettings,
   onOpenStats,
 }: GameTableProps) {
+  const base = import.meta.env.BASE_URL;
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [sortDesc, setSortDesc] = useState(false);
 
@@ -145,7 +145,7 @@ export function GameTable({
     game.phase === 'playing' &&
     game.currentTurn !== 0 &&
     game.trick.lastPlayer !== 0 &&
-    game.trick.lastPlayer !== 2 && // 파트너 패에는 자동 대기하지 않음(필요 시 손패 선택으로 직접 가능)
+    game.trick.lastPlayer !== 2 &&
     playableUserBombs.length > 0 &&
     currentBombPlayKey !== '' &&
     dismissedBombKey !== currentBombPlayKey;
@@ -160,8 +160,10 @@ export function GameTable({
     return () => window.clearTimeout(timer);
   }, [shouldOfferSmartBombPause, currentBombPlayKey]);
 
-  // AI 자동 턴 진행 스케줄러
+  // AI 자동 턴 진행 스케줄러 (사용자가 설정한 트릭 진행 대기 시간 prefs.aiDelayMs 반영)
   useEffect(() => {
+    const delayMs = prefs.aiDelayMs;
+
     // 용 양도를 AI가 수행해야 하는 경우
     if (game.phase === 'dragon_gift' && game.pendingDragonGift && game.pendingDragonGift.winner !== 0) {
       const winner = game.pendingDragonGift.winner;
@@ -170,7 +172,7 @@ export function GameTable({
         const next = resolveDragonGift(game, recipient);
         soundEngine.playTrickWin();
         onUpdateGame(next);
-      }, AI_STEP_DELAY_MS);
+      }, delayMs);
       return () => window.clearTimeout(timer);
     }
 
@@ -205,7 +207,6 @@ export function GameTable({
       const decision = decideTurnAction(buildAiView(game, seat));
       if (decision.action === 'pass') {
         const next = passTurn(game, seat);
-        // 트릭이 종료되어 테이블이 비었거나 용 양도로 넘어가면 트릭 승리 사운드
         if (next.trick.currentCombo === null) {
           soundEngine.playTrickWin();
         } else {
@@ -222,16 +223,19 @@ export function GameTable({
           soundEngine.playCard();
         }
         if (next.phase === 'round_summary' || next.phase === 'match_over') {
-          if (next.lastRoundBreakdown && next.lastRoundBreakdown.roundTotal.our > next.lastRoundBreakdown.roundTotal.opp) {
+          if (
+            next.lastRoundBreakdown &&
+            next.lastRoundBreakdown.roundTotal.our > next.lastRoundBreakdown.roundTotal.opp
+          ) {
             soundEngine.playVictory();
           }
         }
         onUpdateGame(next);
       }
-    }, AI_STEP_DELAY_MS);
+    }, delayMs);
 
     return () => window.clearTimeout(timer);
-  }, [game, shouldOfferSmartBombPause, onUpdateGame]);
+  }, [game, prefs.aiDelayMs, shouldOfferSmartBombPause, onUpdateGame]);
 
   // 현재 선택한 카드 조합 검증 (실시간 족보 피드백)
   const playValidation = useMemo(() => {
@@ -260,7 +264,6 @@ export function GameTable({
   const handleGrandTichuDecision = (wantsGrand: boolean) => {
     let next = declareGrandTichu(game, 0, wantsGrand);
     let anyGrand = wantsGrand;
-    // AI 3명도 각자의 8장만 보고 공정하게 라지 티츄 결정
     for (const aiSeat of [1, 2, 3] as const) {
       const aiWants = decideGrandTichu(buildAiView(next, aiSeat));
       if (aiWants) anyGrand = true;
@@ -277,7 +280,6 @@ export function GameTable({
   const handleExchangeCardTap = (card: Card) => {
     soundEngine.playSelect();
 
-    // 이미 어떤 슬롯에 들어간 카드를 다시 누르면 슬롯에서 제거
     const existingSlot = (['left', 'partner', 'right'] as ExchangeSlotKey[]).find(
       (k) => exchangeSlots[k]?.id === card.id,
     );
@@ -287,7 +289,6 @@ export function GameTable({
       return;
     }
 
-    // 현재 활성 슬롯이 비어 있으면 거기에 배치, 아니면 첫 빈 슬롯에 배치
     const targetSlot: ExchangeSlotKey =
       exchangeSlots[activeSlot] === null
         ? activeSlot
@@ -408,7 +409,6 @@ export function GameTable({
     onUpdateGame(startNextRound(game));
   };
 
-  // 카드 교환 중 슬롯 배지 헬퍼
   const getExchangeBadge = (cardId: string): string | undefined => {
     if (game.phase !== 'exchange') return undefined;
     if (exchangeSlots.left?.id === cardId) return '← 좌측';
@@ -423,6 +423,32 @@ export function GameTable({
     exchangeSlots.left !== null &&
     exchangeSlots.partner !== null &&
     exchangeSlots.right !== null;
+
+  /** 좌·우·상단 상대/파트너의 남은 장수만큼 카드 뒷면 일부를 테두리에 배치 */
+  const renderEdgeFan = (seat: 1 | 2 | 3, edge: 'top' | 'left' | 'right') => {
+    const count = game.hands[seat].length;
+    if (count === 0) return null;
+
+    return (
+      <div
+        className={`edge-fan edge-fan--${edge}`}
+        data-testid={`edge-fan-${seat}`}
+        data-card-count={count}
+        aria-hidden="true"
+      >
+        {Array.from({ length: count }).map((_, idx) => (
+          <span key={idx} className="edge-fan__card">
+            <img
+              src={`${base}cards/card-back.webp`}
+              alt=""
+              className="edge-fan__img"
+              draggable={false}
+            />
+          </span>
+        ))}
+      </div>
+    );
+  };
 
   /** 미니멀 AI 좌석 배지 렌더러 */
   const renderAiSeat = (seat: 1 | 2 | 3, positionClass: string) => {
@@ -468,7 +494,7 @@ export function GameTable({
 
   return (
     <div className="game-layout" data-phase={game.phase}>
-      {/* 상단 HUD: 점수판 · 라운드 · 소원 · 설정 */}
+      {/* 상단 HUD: 점수판 · 라운드 · 소원 · 설정 · 전적 */}
       <header className="game-header">
         <button
           type="button"
@@ -508,16 +534,19 @@ export function GameTable({
           <button
             type="button"
             className="icon-btn"
-            onClick={onToggleSound}
-            aria-label={soundEnabled ? '효과음 끄기' : '효과음 켜기'}
+            onClick={onOpenSettings}
+            aria-label="게임 설정"
+            title="게임 설정"
+            data-testid="open-settings-btn"
           >
-            {soundEnabled ? <Volume2 size={17} /> : <VolumeX size={17} />}
+            <Settings size={17} />
           </button>
           <button
             type="button"
             className="icon-btn"
             onClick={onOpenStats}
             aria-label="전적 통계 보기"
+            title="전적 통계"
           >
             <BarChart3 size={17} />
           </button>
@@ -532,6 +561,11 @@ export function GameTable({
 
         {/* 중앙 테이블 펠트 영역 */}
         <section className="table-center" aria-live="polite">
+          {/* 상단(파트너) · 좌측(왼쪽 상대) · 우측(오른쪽 상대) 남은 장수 카드 뒷면 팬 */}
+          {renderEdgeFan(2, 'top')}
+          {renderEdgeFan(3, 'left')}
+          {renderEdgeFan(1, 'right')}
+
           {/* 단계 1: 8장 선배분 → 라지 티츄 */}
           {game.phase === 'grand_tichu' && (
             <div className="phase-panel" data-testid="grand-tichu-panel">
@@ -640,14 +674,14 @@ export function GameTable({
                 <span className="trick-meta__log" data-testid="action-log">
                   {game.lastActionText}
                 </span>
-                {game.trick.pile.length > 0 && (
-                  <span className="trick-meta__pts">
+                {prefs.showTrickPoints && game.trick.pile.length > 0 && (
+                  <span className="trick-meta__pts" data-testid="trick-points-badge">
                     바닥 {game.trick.pile.length}장 ({trickPoints >= 0 ? `+${trickPoints}` : trickPoints}점)
                   </span>
                 )}
               </div>
 
-              {/* 현재 트릭 주인 좌석을 직접 가리키는 방향 포인터 (모바일 3열 상단 / PC 4방향 자동 맞춤) */}
+              {/* 현재 트릭 주인 좌석을 직접 가리키는 4방향 포인터 */}
               {game.trick.currentCombo && game.trick.lastPlayer !== null && (
                 <div
                   className={`trick-owner-pointer trick-owner-pointer--seat-${game.trick.lastPlayer}`}
@@ -740,8 +774,8 @@ export function GameTable({
 
       {/* 하단 플레이어 조작 바 & 14장 손패 */}
       <footer className={`player-dock ${myTurn ? 'is-my-turn' : ''}`}>
-        {/* 컨트롤 바 */}
-        <div className="player-controls">
+        {/* 상단 슬림 상태 바: 내 장수 · 정렬 · 실시간 족보 피드백 */}
+        <div className="player-meta-bar">
           <div className="player-controls__left">
             <span className="my-seat-tag">
               나 {game.finishOrder.includes(0) ? `(${game.finishOrder.indexOf(0) + 1}등 완주)` : `(${myHand.length}장)`}
@@ -763,7 +797,6 @@ export function GameTable({
             </button>
           </div>
 
-          {/* 실시간 족보 판별 상태 칩 */}
           <div className="combo-status" aria-live="polite">
             {game.phase === 'playing' && selectedIds.length > 0 && playValidation && (
               playValidation.ok ? (
@@ -791,20 +824,22 @@ export function GameTable({
                 data-testid="turn-status-hint"
               >
                 {userWishObligated && game.activeWish !== null
-                  ? `내 차례 · 소원(${formatRank(game.activeWish)})을 반드시 내야 합니다`
+                  ? `소원(${formatRank(game.activeWish)})을 반드시 내야 합니다`
                   : game.trick.currentCombo === null
                     ? '내 선공 차례'
                     : '내 차례'}
               </span>
             )}
           </div>
+        </div>
 
-          {/* 액션 버튼 */}
-          <div className="player-controls__actions">
-            {game.phase === 'playing' && userCanSmallTichu && (
+        {/* 손패 바로 위 중앙 대형 액션 버튼 바 (패스 · 내기 · 스몰 티츄) */}
+        {game.phase === 'playing' && (
+          <div className="play-action-bar" data-testid="play-action-bar">
+            {userCanSmallTichu && (
               <button
                 type="button"
-                className="btn btn--gold-outline btn--sm"
+                className="btn btn--gold-outline btn--play-side"
                 onClick={handleDeclareSmallTichu}
                 data-testid="small-tichu-btn"
               >
@@ -812,49 +847,44 @@ export function GameTable({
               </button>
             )}
 
-            {/* 상시 빠른 폭탄 버튼 (스마트 대기 후에도 트릭 내내 수동 끼어들기 가능) */}
-            {game.phase === 'playing' &&
-              !myTurn &&
+            {!myTurn &&
               !shouldOfferSmartBombPause &&
               playableUserBombs.length > 0 && (
                 <button
                   type="button"
-                  className="btn btn--danger btn--sm"
+                  className="btn btn--danger btn--play-side"
                   onClick={() => handleQuickBombInterrupt(playableUserBombs[0])}
                 >
                   💥 폭탄
                 </button>
               )}
 
-            {game.phase === 'playing' && (
-              <>
-                <button
-                  type="button"
-                  className="btn btn--secondary btn--sm"
-                  disabled={!passValidation.ok}
-                  onClick={handlePass}
-                  title={!passValidation.ok ? passValidation.reason : '이번 트릭 패스'}
-                  data-testid="pass-btn"
-                >
-                  패스
-                </button>
-                <button
-                  type="button"
-                  className={`btn btn--sm ${
-                    playValidation?.ok && playValidation.combo.isBomb
-                      ? 'btn--danger'
-                      : 'btn--primary'
-                  }`}
-                  disabled={!playValidation?.ok}
-                  onClick={handlePlaySelected}
-                  data-testid="play-btn"
-                >
-                  {playValidation?.ok && playValidation.combo.isBomb ? '폭탄 투하!' : '내기'}
-                </button>
-              </>
-            )}
+            <button
+              type="button"
+              className="btn btn--secondary btn--play-main"
+              disabled={!passValidation.ok}
+              onClick={handlePass}
+              title={!passValidation.ok ? passValidation.reason : '이번 트릭 패스'}
+              data-testid="pass-btn"
+            >
+              패스
+            </button>
+
+            <button
+              type="button"
+              className={`btn btn--play-main ${
+                playValidation?.ok && playValidation.combo.isBomb
+                  ? 'btn--danger'
+                  : 'btn--primary'
+              }`}
+              disabled={!playValidation?.ok}
+              onClick={handlePlaySelected}
+              data-testid="play-btn"
+            >
+              {playValidation?.ok && playValidation.combo.isBomb ? '폭탄 투하!' : '내기'}
+            </button>
           </div>
-        </div>
+        )}
 
         {/* 14장 손패 (세로: 2줄 깔끔 그리드 / 가로·PC: 1줄 테이블 배치) */}
         <div
@@ -1034,7 +1064,7 @@ export function GameTable({
               >
                 <strong>
                   {game.matchWinner === 'our'
-                    ? '축하합니다! 1000점 공식 매치에서 승리했습니다.'
+                    ? '축하합니다! 1000점 매치에서 승리했습니다.'
                     : '아쉽게 패배했습니다. 다음 매치에 도전해 보세요!'}
                 </strong>
               </div>
@@ -1097,7 +1127,7 @@ export function GameTable({
               game.scores.our >= TARGET_MATCH_SCORE &&
               game.scores.our === game.scores.opp && (
                 <p className="tie-notice">
-                  1000점 이상 동점이므로 공식 룰에 따라 연장 라운드를 진행합니다!
+                  1000점 이상 동점이므로 연장 라운드를 진행합니다!
                 </p>
               )}
 
