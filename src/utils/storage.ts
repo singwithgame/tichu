@@ -18,12 +18,30 @@ export const AI_DELAY_OPTIONS: ReadonlyArray<{ value: AiDelayOption; label: stri
   { value: 2800, label: '아주 느림', sec: '2.8초' },
 ] as const;
 
+/** 카드 덱 테마: 클래식 아르누보 / 모던 판타지 */
+export type CardTheme = 'classic' | 'modern';
+
+export const CARD_THEME_OPTIONS: ReadonlyArray<{
+  value: CardTheme;
+  label: string;
+  sub: string;
+}> = [
+  { value: 'classic', label: '클래식', sub: '아르누보 수채화' },
+  { value: 'modern', label: '모던', sub: '화려한 판타지' },
+] as const;
+
+export function getCardAssetDir(theme: CardTheme): string {
+  return theme === 'modern' ? 'cards-modern' : 'cards';
+}
+
 export interface UserPreferences {
   soundEnabled: boolean;
   /** AI 행동 간 대기 시간(ms) */
   aiDelayMs: AiDelayOption;
   /** 진행 중 테이블 바닥 트릭 점수 표시 여부 */
   showTrickPoints: boolean;
+  /** 카드 덱 비주얼 테마 */
+  cardTheme: CardTheme;
   defaultDifficulties: SeatDifficulties;
 }
 
@@ -37,6 +55,7 @@ export const DEFAULT_PREFS: UserPreferences = {
   soundEnabled: true,
   aiDelayMs: 1300,
   showTrickPoints: false,
+  cardTheme: 'classic',
   defaultDifficulties: { ...DEFAULT_DIFFICULTIES },
 };
 
@@ -84,6 +103,10 @@ function normalizeAiDelay(val: unknown): AiDelayOption {
   return DEFAULT_PREFS.aiDelayMs;
 }
 
+function normalizeCardTheme(val: unknown): CardTheme {
+  return val === 'modern' ? 'modern' : 'classic';
+}
+
 /** 진행 중인 매치 상태 저장 */
 export function saveGameState(state: GameState): void {
   safeSetItem(KEYS.SAVED_GAME, JSON.stringify(state));
@@ -124,6 +147,7 @@ export function loadPreferences(): UserPreferences {
       soundEnabled: parsed.soundEnabled ?? DEFAULT_PREFS.soundEnabled,
       aiDelayMs: normalizeAiDelay(parsed.aiDelayMs),
       showTrickPoints: parsed.showTrickPoints ?? DEFAULT_PREFS.showTrickPoints,
+      cardTheme: normalizeCardTheme(parsed.cardTheme),
       defaultDifficulties: {
         1: parsed.defaultDifficulties?.[1] ?? 'normal',
         2: parsed.defaultDifficulties?.[2] ?? 'normal',

@@ -1,8 +1,11 @@
 import { formatCardName, formatRank } from '../engine/deck';
 import type { Card, Suit } from '../engine/types';
+import { getCardAssetDir } from '../utils/storage';
+import type { CardTheme } from '../utils/storage';
 
 interface CardViewProps {
   card?: Card;
+  theme?: CardTheme;
   faceDown?: boolean;
   selected?: boolean;
   highlighted?: boolean;
@@ -13,13 +16,14 @@ interface CardViewProps {
   badge?: string;
 }
 
-/** 전체 56장 덱 모든 카드의 개별 아르누보 일러스트 WebP 경로 반환 */
-function getCardArtSrc(card: Card): string {
+/** 선택된 테마(클래식 / 모던)에 따른 전체 56장 덱 개별 일러스트 WebP 경로 반환 */
+function getCardArtSrc(card: Card, theme: CardTheme): string {
   const base = import.meta.env.BASE_URL;
+  const dir = getCardAssetDir(theme);
   if (card.special !== null) {
-    return `${base}cards/${card.special}.webp`;
+    return `${base}${dir}/${card.special}.webp`;
   }
-  return `${base}cards/${card.suit}-${card.rank}.webp`;
+  return `${base}${dir}/${card.suit}-${card.rank}.webp`;
 }
 
 /** 4색 티츄 문양 유려한 아르누보 곡선 SVG 코너 아이콘 (옥·검·탑·별) */
@@ -35,7 +39,7 @@ export function SuitIcon({ suit, className = '' }: { suit: Suit; className?: str
           />
           <path
             d="M12 6.8 C13.2 9.4 14.6 10.8 17.2 12 C14.6 13.2 13.2 14.6 12 17.2 C10.8 14.6 9.4 13.2 6.8 12 C9.4 10.8 10.8 9.4 12 6.8 Z"
-            fill="var(--card-ivory)"
+            fill="var(--card-cutout, var(--card-ivory))"
             opacity="0.88"
           />
           <circle cx="12" cy="12" r="1.9" fill="currentColor" />
@@ -49,7 +53,7 @@ export function SuitIcon({ suit, className = '' }: { suit: Suit; className?: str
             d="M12 1.4 C13.2 4.6 13.6 10.8 13.3 14.8 C15.2 15.1 17.2 14.3 18.8 12.8 C18.1 15.5 16 17.1 13.2 17.2 L13 20.6 C13.6 21.1 13.2 22.3 12 22.6 C10.8 22.3 10.4 21.1 11 20.6 L10.8 17.2 C8 17.1 5.9 15.5 5.2 12.8 C6.8 14.3 8.8 15.1 10.7 14.8 C10.4 10.8 10.8 4.6 12 1.4 Z"
             fill="currentColor"
           />
-          <path d="M12 4.8 L12 14.2" stroke="var(--card-ivory)" strokeWidth="0.9" strokeLinecap="round" opacity="0.8" />
+          <path d="M12 4.8 L12 14.2" stroke="var(--card-cutout, var(--card-ivory))" strokeWidth="0.9" strokeLinecap="round" opacity="0.8" />
         </svg>
       );
     case 'pagoda':
@@ -70,7 +74,7 @@ export function SuitIcon({ suit, className = '' }: { suit: Suit; className?: str
             d="M12 1.2 L13.8 8.3 L18.9 5.1 L15.7 10.2 L22.8 12 L15.7 13.8 L18.9 18.9 L13.8 15.7 L12 22.8 L10.2 15.7 L5.1 18.9 L8.3 13.8 L1.2 12 L8.3 10.2 L5.1 5.1 L10.2 8.3 Z"
             fill="currentColor"
           />
-          <circle cx="12" cy="12" r="1.7" fill="var(--card-ivory)" opacity="0.88" />
+          <circle cx="12" cy="12" r="1.7" fill="var(--card-cutout, var(--card-ivory))" opacity="0.88" />
         </svg>
       );
   }
@@ -95,6 +99,7 @@ function getSpecialShortLabel(special: NonNullable<Card['special']>): {
 
 export function CardView({
   card,
+  theme = 'classic',
   faceDown = false,
   selected = false,
   highlighted = false,
@@ -104,15 +109,16 @@ export function CardView({
   badge,
 }: CardViewProps) {
   const base = import.meta.env.BASE_URL;
+  const dir = getCardAssetDir(theme);
 
   if (faceDown || !card) {
     return (
       <div
-        className={`tichu-card tichu-card--back tichu-card--${size}`}
+        className={`tichu-card tichu-card--back tichu-card--theme-${theme} tichu-card--${size}`}
         aria-label="카드 뒷면"
       >
         <img
-          src={`${base}cards/card-back.webp`}
+          src={`${base}${dir}/card-back.webp`}
           alt=""
           className="tichu-card__back-img"
           draggable={false}
@@ -121,7 +127,7 @@ export function CardView({
     );
   }
 
-  const artSrc = getCardArtSrc(card);
+  const artSrc = getCardArtSrc(card, theme);
   const isSpecial = card.special !== null;
   const suitClass = card.suit ? `tichu-card--${card.suit}` : `tichu-card--${card.special}`;
   const isPointCard =
@@ -142,6 +148,7 @@ export function CardView({
       type={onClick ? 'button' : undefined}
       className={[
         'tichu-card',
+        `tichu-card--theme-${theme}`,
         `tichu-card--${size}`,
         suitClass,
         'tichu-card--illustrated',

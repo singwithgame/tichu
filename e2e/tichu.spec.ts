@@ -109,11 +109,26 @@ test.describe('솔로 티츄 E2E 실전 검증', () => {
     await expect(page.getByTestId('edge-fan-2')).toBeVisible();
     await expect(page.getByTestId('edge-fan-3')).toBeVisible();
 
+    // 게임 중 설정 모달에서 모던 판타지 테마로 즉시 전환 & 모든 모던 카드 이미지 로드 확인!
     await page.getByTestId('open-settings-btn').click();
     await expect(page.getByRole('heading', { name: '게임 설정' })).toBeVisible();
-    await page.getByRole('button', { name: '완료' }).click();
+    const settingsDialog = page.locator('dialog[open]');
+    await settingsDialog.getByTestId('card-theme-modern').click();
+    await expect(settingsDialog.getByTestId('card-theme-modern')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await settingsDialog.getByRole('button', { name: '완료' }).click();
 
     await page.waitForTimeout(1600);
+    await expect(page.locator('.tichu-card--theme-modern').first()).toBeVisible();
+    await assertAllImagesLoaded(page);
+    await page.screenshot({ path: `${SCREENSHOT_DIR}/e2e-playing-modern-desktop.png` });
+
+    // 다시 클래식 테마로 복귀해 기존 테마도 깨짐 없는지 검증
+    await page.getByTestId('open-settings-btn').click();
+    await page.locator('dialog[open]').getByTestId('card-theme-classic').click();
+    await page.locator('dialog[open]').getByRole('button', { name: '완료' }).click();
     await assertAllImagesLoaded(page);
     await page.screenshot({ path: `${SCREENSHOT_DIR}/e2e-playing-desktop.png` });
 

@@ -1,6 +1,7 @@
 import { BarChart3, Download, Play, RotateCcw, Sparkles } from 'lucide-react';
 import type { Difficulty, GameState, SeatDifficulties } from '../engine/types';
-import type { AiDelayOption, UserPreferences } from '../utils/storage';
+import { getCardAssetDir } from '../utils/storage';
+import type { AiDelayOption, CardTheme, UserPreferences } from '../utils/storage';
 import { SettingsFields } from './SettingsControls';
 
 interface StartScreenProps {
@@ -9,6 +10,7 @@ interface StartScreenProps {
   isStandalone: boolean;
   onChangeDifficulty: (seat: 1 | 2 | 3, diff: Difficulty) => void;
   onApplyPreset: (preset: SeatDifficulties) => void;
+  onChangeCardTheme: (theme: CardTheme) => void;
   onChangeAiDelay: (ms: AiDelayOption) => void;
   onToggleTrickPoints: () => void;
   onToggleSound: () => void;
@@ -61,6 +63,7 @@ export function StartScreen({
   isStandalone,
   onChangeDifficulty,
   onApplyPreset,
+  onChangeCardTheme,
   onChangeAiDelay,
   onToggleTrickPoints,
   onToggleSound,
@@ -70,6 +73,7 @@ export function StartScreen({
   onOpenInstall,
 }: StartScreenProps) {
   const base = import.meta.env.BASE_URL;
+  const cardDir = getCardAssetDir(prefs.cardTheme);
   const difficulties = prefs.defaultDifficulties;
   const hasActiveSavedMatch = savedGame !== null && savedGame.phase !== 'match_over';
 
@@ -81,7 +85,7 @@ export function StartScreen({
           <div className="start-topbar__brand">
             <div className="start-hero__crest" aria-hidden="true">
               <img
-                src={`${base}cards/card-back.webp`}
+                src={`${base}${cardDir}/card-back.webp`}
                 alt=""
                 className="start-hero__card-img"
               />
@@ -209,6 +213,7 @@ export function StartScreen({
           </div>
           <SettingsFields
             prefs={prefs}
+            onChangeCardTheme={onChangeCardTheme}
             onChangeAiDelay={onChangeAiDelay}
             onToggleTrickPoints={onToggleTrickPoints}
             onToggleSound={onToggleSound}

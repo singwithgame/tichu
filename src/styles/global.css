@@ -470,6 +470,12 @@ button {
   padding: 2px;
 }
 
+.seg-group--2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  inline-size: 100%;
+}
+
 .seg-group--4 {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -1564,6 +1570,68 @@ button {
 .tichu-card--dog {
   color: #416080;
   border-color: #aebdce;
+}
+
+/* 모던 판타지 테마 카드 스타일: 화려한 풀블리드 일러스트 위 초고대비 다크글래스 코너 인덱스 */
+.tichu-card--theme-modern {
+  --card-cutout: #0b111e;
+  background: #0b111e;
+  border-color: rgba(154, 210, 255, 0.36);
+}
+
+.tichu-card--theme-modern .tichu-card__corner--tl,
+.tichu-card--theme-modern .tichu-card__corner--br {
+  background: rgba(9, 14, 25, 0.84);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+}
+
+.tichu-card--theme-modern.tichu-card--jade {
+  color: #52f7ad;
+  border-color: rgba(82, 247, 173, 0.42);
+}
+
+.tichu-card--theme-modern.tichu-card--sword {
+  color: #e4eeff;
+  border-color: rgba(196, 216, 255, 0.44);
+}
+
+.tichu-card--theme-modern.tichu-card--pagoda {
+  color: #5cc8ff;
+  border-color: rgba(92, 200, 255, 0.45);
+}
+
+.tichu-card--theme-modern.tichu-card--star {
+  color: #ff6e8a;
+  border-color: rgba(255, 110, 138, 0.48);
+}
+
+.tichu-card--theme-modern.tichu-card--dragon {
+  color: #6ce5ff;
+  border-color: rgba(108, 229, 255, 0.55);
+}
+
+.tichu-card--theme-modern.tichu-card--phoenix {
+  color: #ff9478;
+  border-color: rgba(255, 148, 120, 0.58);
+}
+
+.tichu-card--theme-modern.tichu-card--mahjong {
+  color: #7bf5ad;
+  border-color: rgba(123, 245, 173, 0.52);
+}
+
+.tichu-card--theme-modern.tichu-card--dog {
+  color: #a6d8ff;
+  border-color: rgba(166, 216, 255, 0.5);
+}
+
+.tichu-card--theme-modern .tichu-card__pts {
+  color: #ffd978;
+}
+
+.tichu-card--theme-modern .tichu-card__pts.is-neg {
+  color: #ff7a8a;
 }
 
 .tichu-card.is-interactive:hover:not(:disabled) {
