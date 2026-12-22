@@ -26,9 +26,12 @@ import type {
   Combination,
   ExchangeSelection,
   GameState,
+  PlayStyle,
   RoundScoreBreakdown,
   Seat,
   SeatDifficulties,
+  SeatPlayStyles,
+  SeatPlayStyleSettings,
   Team,
   TrickState,
 } from './types';
@@ -36,6 +39,31 @@ import type {
 export const TARGET_MATCH_SCORE = 1000;
 
 export const ALL_SEATS: readonly Seat[] = [0, 1, 2, 3] as const;
+
+const PLAY_STYLE_POOL: readonly PlayStyle[] = ['aggressive', 'balanced', 'defensive'] as const;
+
+/** 'random'이 포함된 좌석별 성향 설정을 실제 매치용 성향(공격/균형/수비)으로 확정합니다. */
+export function resolveSeatPlayStyles(
+  settings?: Partial<SeatPlayStyleSettings>,
+  seed?: number,
+): SeatPlayStyles {
+  const rng = seed !== undefined ? createRng(seed + 7919) : Math.random;
+  const pick = (setting: SeatPlayStyleSettings[1] | undefined): PlayStyle => {
+    if (setting === 'aggressive' || setting === 'balanced' || setting === 'defensive') {
+      return setting;
+    }
+    if (setting === 'random') {
+      return PLAY_STYLE_POOL[Math.floor(rng() * PLAY_STYLE_POOL.length)];
+    }
+    return 'balanced';
+  };
+
+  return {
+    1: pick(settings?.[1]),
+    2: pick(settings?.[2]),
+    3: pick(settings?.[3]),
+  };
+}
 
 function createEmptyTrick(): TrickState {
   return {
@@ -67,13 +95,16 @@ export function getActiveSeats(hands: Record<Seat, Card[]>): Seat[] {
 export function createMatch(
   difficulties: SeatDifficulties,
   seed?: number,
+  playStyleSettings?: Partial<SeatPlayStyleSettings>,
 ): GameState {
   const matchId = `match-${Date.now()}-${Math.floor(Math.random() * 10000)}`;
+  const playStyles = resolveSeatPlayStyles(playStyleSettings, seed);
   return dealRound(
     {
       version: 1,
       matchId,
       difficulties: { ...difficulties },
+      playStyles,
       roundNumber: 0,
       scores: { our: 0, opp: 0 },
       phase: 'grand_tichu',

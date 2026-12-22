@@ -38,8 +38,8 @@ test.describe('솔로 티츄 E2E 실전 검증', () => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto('/');
 
-    // 시작 화면: 불필요한 문구 없음, 설치 안내 및 전적 모달, 방 설정 확인
-    await expect(page.getByRole('heading', { name: 'TICHU', exact: true })).toBeVisible();
+    // 시작 화면: 앱 이름(티츄 트레이닝), 설치 안내 및 전적 모달, 방 설정 확인
+    await expect(page.getByRole('heading', { name: '티츄 트레이닝', exact: true })).toBeVisible();
     await expect(page.locator('body')).not.toContainText('광고 없이');
     await expect(page.locator('body')).not.toContainText('100% 공식 룰');
     await assertAllImagesLoaded(page);
@@ -63,9 +63,21 @@ test.describe('솔로 티츄 E2E 실전 검증', () => {
       'true',
     );
 
-    // 도전 모드 프리셋 선택 (파트너 입문 + 상대 어려움)
+    // 도전 모드 프리셋 선택 (파트너 입문 + 상대 어려움) + 성향 설정 (파트너 공격, 왼쪽 상대 수비, 오른쪽 상대 랜덤)
     await page.getByRole('button', { name: /도전 모드/ }).click();
     await expect(page.getByRole('button', { name: /도전 모드/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await page.getByTestId('style-all-random-btn').click();
+    await expect(page.getByTestId('seat-1-style-random')).toHaveAttribute('aria-pressed', 'true');
+    await page.getByTestId('seat-2-style-aggressive').click();
+    await page.getByTestId('seat-3-style-defensive').click();
+    await expect(page.getByTestId('seat-2-style-aggressive')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await expect(page.getByTestId('seat-3-style-defensive')).toHaveAttribute(
       'aria-pressed',
       'true',
     );
@@ -88,10 +100,10 @@ test.describe('솔로 티츄 E2E 실전 검증', () => {
     await expect(page.locator('[data-testid="player-hand"] .tichu-card')).toHaveCount(8);
     await assertAllImagesLoaded(page);
 
-    // 좌석 난이도 배지 검증 (도전 모드: 파트너 입문, 좌/우 상대 어려움)
-    await expect(page.getByTestId('seat-panel-2')).toContainText('입문');
-    await expect(page.getByTestId('seat-panel-1')).toContainText('어려움');
-    await expect(page.getByTestId('seat-panel-3')).toContainText('어려움');
+    // 좌석 난이도·성향 배지 검증 (도전 모드: 파트너 입문·공격, 왼쪽 상대 어려움·수비, 오른쪽 상대 어려움·랜덤확정)
+    await expect(page.getByTestId('seat-panel-2')).toContainText('입문·공격');
+    await expect(page.getByTestId('seat-panel-3')).toContainText('어려움·수비');
+    await expect(page.getByTestId('seat-panel-1')).toContainText(/어려움·(공격|균형|수비)/);
 
     // 라지 티츄 패스 → 14장 배분 및 교환 단계
     await page.getByTestId('grand-tichu-no').click();

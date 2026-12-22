@@ -43,11 +43,31 @@ export type TichuCall = 'none' | 'small' | 'grand';
 /** AI 난이도 3단계 */
 export type Difficulty = 'beginner' | 'normal' | 'hard';
 
+/** AI 실제 플레이 성향 3종 */
+export type PlayStyle = 'aggressive' | 'balanced' | 'defensive';
+
+/** 시작 화면에서 선택 가능한 좌석별 성향 설정 (랜덤 포함) */
+export type PlayStyleSetting = PlayStyle | 'random';
+
 /** AI 3개 좌석(1: 우측 상대, 2: 파트너, 3: 좌측 상대)별 개별 난이도 설정 */
 export interface SeatDifficulties {
   1: Difficulty;
   2: Difficulty;
   3: Difficulty;
+}
+
+/** 실제 매치에 확정 배정된 좌석별 AI 성향 */
+export interface SeatPlayStyles {
+  1: PlayStyle;
+  2: PlayStyle;
+  3: PlayStyle;
+}
+
+/** 사용자가 지정한 좌석별 AI 성향 설정 ('random' 포함) */
+export interface SeatPlayStyleSettings {
+  1: PlayStyleSetting;
+  2: PlayStyleSetting;
+  3: PlayStyleSetting;
 }
 
 /** 티츄 공식 족보 종류 */
@@ -155,6 +175,8 @@ export interface GameState {
   matchId: string;
   /** 좌석별 AI 난이도 */
   difficulties: SeatDifficulties;
+  /** 이번 매치에 확정 배정된 좌석별 AI 성향 (랜덤 설정 시 매치 시작 때 확정) */
+  playStyles: SeatPlayStyles;
   /** 현재 라운드 번호 (1부터 시작) */
   roundNumber: number;
   /** 누적 점수 (공식 1000점 선취) */

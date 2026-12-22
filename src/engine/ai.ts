@@ -25,10 +25,77 @@ import type {
   Difficulty,
   ExchangeSelection,
   GameState,
+  PlayStyle,
   Seat,
   TichuCall,
   TrickState,
 } from './types';
+
+/**
+ * 성향별(공격적 / 균형 / 수비적) 전략 가중치 테이블
+ * - 숙련도(입문/보통/어려움)는 계산 정확도, 성향은 운영 스타일을 독립적으로 제어합니다.
+ */
+interface StyleProfile {
+  /** 라지 티츄 선언 전력 기준선 조정 (음수일수록 과감하게 선언) */
+  grandTichuThresholdOffset: number;
+  /** 스몰 티츄 선언 전력 기준선 조정 (음수일수록 과감하게 선언) */
+  smallTichuThresholdOffset: number;
+  /** 스몰 티츄 허용 턴 수 여유 (+0.5 공격, -0.5 수비) */
+  smallTichuTurnBonus: number;
+  /** 파트너 지원(교환 하이카드·개 전달) 가중치 (양수일수록 수비적 팀 서포트) */
+  partnerSupportBias: number;
+  /** 후공 패스 기준선 조정 (음수일수록 덜 패스하고 선공권 싸움) */
+  passThresholdOffset: number;
+  /** 용·봉황·A 같은 최상위 카드 소비 적극성 (양수일수록 과감히 투입) */
+  highCardSpendOffset: number;
+  /** 선공 시 다장 족보로 빠르게 털어내는 가중치 */
+  multiCardLeadBonus: number;
+  /** 상대 위험(적은 장수) 견제 보너스 */
+  oppDangerDefenseBonus: number;
+  /** 폭탄으로 탈취를 노리는 최소 트릭 점수 */
+  bombPointThreshold: number;
+  /** 폭탄 투하 적극성 가중치 */
+  bombUrgencyBonus: number;
+}
+
+const STYLE_PROFILES: Record<PlayStyle, StyleProfile> = {
+  aggressive: {
+    grandTichuThresholdOffset: -6,
+    smallTichuThresholdOffset: -6,
+    smallTichuTurnBonus: 0.5,
+    partnerSupportBias: -18,
+    passThresholdOffset: -12,
+    highCardSpendOffset: 12,
+    multiCardLeadBonus: 4,
+    oppDangerDefenseBonus: -4,
+    bombPointThreshold: 20,
+    bombUrgencyBonus: 18,
+  },
+  balanced: {
+    grandTichuThresholdOffset: 0,
+    smallTichuThresholdOffset: 0,
+    smallTichuTurnBonus: 0,
+    partnerSupportBias: 0,
+    passThresholdOffset: 0,
+    highCardSpendOffset: 0,
+    multiCardLeadBonus: 0,
+    oppDangerDefenseBonus: 0,
+    bombPointThreshold: 30,
+    bombUrgencyBonus: 0,
+  },
+  defensive: {
+    grandTichuThresholdOffset: 7,
+    smallTichuThresholdOffset: 7,
+    smallTichuTurnBonus: -0.5,
+    partnerSupportBias: 24,
+    passThresholdOffset: 12,
+    highCardSpendOffset: -14,
+    multiCardLeadBonus: -2,
+    oppDangerDefenseBonus: 14,
+    bombPointThreshold: 38,
+    bombUrgencyBonus: -16,
+  },
+};
 
 /**
  * AI가 합법적으로 열람할 수 있는 공정 정보 뷰 (다른 좌석의 손패는 원천 차단)
@@ -36,6 +103,7 @@ import type {
 export interface AiView {
   seat: Seat;
   difficulty: Difficulty;
+  playStyle: PlayStyle;
   myHand: Card[];
   handCounts: Record<Seat, number>;
   tichuCalls: Record<Seat, TichuCall>;
@@ -56,13 +124,17 @@ export function buildAiView(
   state: GameState,
   seat: Seat,
   overrideDifficulty?: Difficulty,
+  overridePlayStyle?: PlayStyle,
 ): AiView {
   const difficulty: Difficulty =
     overrideDifficulty ?? (seat === 0 ? 'hard' : state.difficulties[seat]);
+  const playStyle: PlayStyle =
+    overridePlayStyle ?? (seat === 0 ? 'balanced' : state.playStyles?.[seat] ?? 'balanced');
 
   return {
     seat,
     difficulty,
+    playStyle,
     myHand: [...state.hands[seat]],
     handCounts: {
       0: state.hands[0].length,
@@ -303,24 +375,27 @@ export function decideGrandTichu(view: AiView): boolean {
   // 공통 상식: 파트너가 이미 라지 티츄를 불렀으면 절대 중복 선언하지 않음!
   if (view.tichuCalls[partner] === 'grand') return false;
 
+  const profile = STYLE_PROFILES[view.playStyle];
   const power = evaluateHandPower(view.myHand);
   const hasDragon = view.myHand.some((c) => c.special === 'dragon');
   const hasPhoenix = view.myHand.some((c) => c.special === 'phoenix');
   const aces = view.myHand.filter((c) => c.special === null && c.rank === 14).length;
 
   if (view.difficulty === 'beginner') {
-    // 입문: 아주 확실한 괴물 패일 때만 선언
-    return power >= 66 && (hasDragon || hasPhoenix) && aces >= 2;
+    // 입문: 아주 확실한 괴물 패일 때만 선언 (성향에 따라 소폭 조정)
+    const threshold = 66 + profile.grandTichuThresholdOffset;
+    return power >= threshold && (hasDragon || hasPhoenix) && (aces >= 2 || (view.playStyle === 'aggressive' && hasDragon && hasPhoenix));
   }
   if (view.difficulty === 'normal') {
-    return power >= 57 && ((hasDragon && hasPhoenix) || (aces >= 2 && (hasDragon || hasPhoenix)));
+    const threshold = 57 + profile.grandTichuThresholdOffset;
+    return power >= threshold && ((hasDragon && hasPhoenix) || (aces >= 2 && (hasDragon || hasPhoenix)));
   }
-  // 어려움: 점수 상황(지고 있으면 약간 공격적)까지 고려
+  // 어려움: 점수 상황(지고 있으면 약간 공격적) + 성향 가중치 반영
   const myTeam = getTeam(view.seat);
   const oppTeam = myTeam === 'our' ? 'opp' : 'our';
   const trailingHard = view.scores[oppTeam] - view.scores[myTeam] >= 250;
-  const threshold = trailingHard ? 51 : 55;
-  return power >= threshold && (hasDragon || hasPhoenix);
+  const threshold = (trailingHard ? 51 : 55) + profile.grandTichuThresholdOffset;
+  return power >= threshold && (hasDragon || hasPhoenix || (view.playStyle === 'aggressive' && aces >= 2));
 }
 
 /** 14장 확인 후 첫 카드 내기 전: 스몰 티츄 선언 여부 결정 */
@@ -328,6 +403,7 @@ export function decideSmallTichu(state: GameState, seat: Seat): boolean {
   if (!canDeclareSmallTichu(state, seat)) return false;
 
   const view = buildAiView(state, seat);
+  const profile = STYLE_PROFILES[view.playStyle];
   const partner = getPartner(seat);
   // 공통 상식: 파트너가 이미 라지/스몰 티츄를 선언했으면 절대 중복 선언 금지
   if (view.tichuCalls[partner] !== 'none') return false;
@@ -340,12 +416,21 @@ export function decideSmallTichu(state: GameState, seat: Seat): boolean {
     view.myHand.filter((c) => c.special === null && c.rank === 14).length >= 2;
 
   if (view.difficulty === 'beginner') {
-    return power >= 76 && turns <= 5.5 && hasTopControl;
+    return (
+      power >= 76 + profile.smallTichuThresholdOffset &&
+      turns <= 5.5 + profile.smallTichuTurnBonus &&
+      hasTopControl
+    );
   }
   if (view.difficulty === 'normal') {
-    return (power >= 65 && turns <= 6 && hasTopControl) || (hasBomb && power >= 60);
+    return (
+      (power >= 65 + profile.smallTichuThresholdOffset &&
+        turns <= 6 + profile.smallTichuTurnBonus &&
+        hasTopControl) ||
+      (hasBomb && power >= 60 + profile.smallTichuThresholdOffset)
+    );
   }
-  // 어려움: 상대 티츄 여부 및 점수 차 반영
+  // 어려움: 상대 티츄 여부 + 점수 차 + 성향 가중치 반영
   const myTeam = getTeam(seat);
   const oppTeam = myTeam === 'our' ? 'opp' : 'our';
   const oppCalled = getOpponents(seat).some((opp) => view.tichuCalls[opp] !== 'none');
@@ -353,8 +438,12 @@ export function decideSmallTichu(state: GameState, seat: Seat): boolean {
   const effectivePower = power + urgencyBonus - (oppCalled ? 4 : 0);
 
   return (
-    (effectivePower >= 61 && turns <= 6 && hasTopControl) ||
-    (hasBomb && effectivePower >= 56 && turns <= 6.5)
+    (effectivePower >= 61 + profile.smallTichuThresholdOffset &&
+      turns <= 6 + profile.smallTichuTurnBonus &&
+      hasTopControl) ||
+    (hasBomb &&
+      effectivePower >= 56 + profile.smallTichuThresholdOffset &&
+      turns <= 6.5 + profile.smallTichuTurnBonus)
   );
 }
 
@@ -444,23 +533,33 @@ export function decideExchange(view: AiView): ExchangeSelection {
     }
 
     // 일반 상황: 파트너에게 개(Dog)나 A/K/Q 같은 든든한 카드 전달 (폭탄은 안 깸)
+    // 성향 반영: 수비적은 파트너 지원 비중↑, 공격적은 본인 최강 패 보유 비중↑
+    const profile = STYLE_PROFILES[view.playStyle];
     let score = 0;
     if (bombIds.has(card.id)) return -3000;
     if (card.special === 'dog') {
       // 개는 파트너에게 주면 좋은 전략 카드
-      return view.difficulty === 'hard' ? 185 : 160;
+      return (view.difficulty === 'hard' ? 185 : 160) + profile.partnerSupportBias;
     }
     if (card.special === 'dragon') {
-      // 보통은 직접 쓰는 편이 낫지만, 내 패가 약하면 파트너에게 넘길 수도 있음
-      return view.difficulty === 'hard' && evaluateHandPower(hand) < 40 ? 175 : 90;
+      const powerLimit = view.playStyle === 'defensive' ? 52 : 40;
+      const baseVal = view.difficulty === 'hard' && evaluateHandPower(hand) < powerLimit ? 175 : 90;
+      return baseVal + profile.partnerSupportBias;
     }
     if (card.special === 'phoenix') {
-      return view.difficulty === 'hard' && evaluateHandPower(hand) < 40 ? 170 : 85;
+      const powerLimit = view.playStyle === 'defensive' ? 52 : 40;
+      const baseVal = view.difficulty === 'hard' && evaluateHandPower(hand) < powerLimit ? 170 : 85;
+      return baseVal + profile.partnerSupportBias;
     }
     if (card.special === 'mahjong') return 75;
 
     // 일반 카드: 높은 랭크 선호 (특히 내 패에 1장뿐인 고립 하이카드 A/K/Q/J)
     score += card.rank * 13;
+    if (card.rank === 14 && view.playStyle === 'aggressive') {
+      score -= 22; // 공격 성향은 A를 직접 쥐고 주도권 장악 선호
+    } else if (card.rank >= 13 && view.playStyle === 'defensive') {
+      score += 18; // 수비 성향은 파트너에게 높은 에이스/킹을 과감히 밀어줌
+    }
     const cnt = rankCounts.get(card.rank)?.length ?? 1;
     if (cnt === 1 && card.rank >= 11) {
       score += 40;
@@ -575,8 +674,9 @@ export function decideTurnAction(view: AiView): AiTurnDecision {
     if (isStrongPartnerPlay && !iCalledTichu && myHand.length > 2) {
       return { action: 'pass' };
     }
-    // 입문~보통은 파트너가 이기고 있으면 낮은 패라도 굳이 밟지 않음 (단, 내가 티츄 부른 경우 제외)
-    if (!iCalledTichu && currentMain >= 10) {
+    // 파트너 우세 시 양보 기준 (수비적은 더 넓게 양보, 공격적은 낮은 패에서 선 뺏기 허용)
+    const yieldRank = view.playStyle === 'defensive' ? 8 : view.playStyle === 'aggressive' ? 11 : 10;
+    if (!iCalledTichu && currentMain >= yieldRank) {
       return { action: 'pass' };
     }
   }
@@ -605,8 +705,9 @@ export function decideTurnAction(view: AiView): AiTurnDecision {
     }
   }
 
-  // 패스 기준선 비교 (소원 강제 시에는 무조건 bestCombo 플레이)
-  const passThreshold =
+  // 패스 기준선 비교 (성향 가중치 반영: 공격적은 덜 패스, 수비적은 카드 절약)
+  const profile = STYLE_PROFILES[view.playStyle];
+  const basePassThreshold =
     partnerIsWinning
       ? iCalledTichu
         ? 5
@@ -616,6 +717,7 @@ export function decideTurnAction(view: AiView): AiTurnDecision {
         : trickPoints >= 20
           ? -15
           : 0;
+  const passThreshold = basePassThreshold + profile.passThresholdOffset;
 
   if (!bestCombo || (canPass && bestScore < passThreshold)) {
     return { action: 'pass' };
@@ -629,7 +731,8 @@ export function decideTurnAction(view: AiView): AiTurnDecision {
 
 /** 선공 조합 선택 로직 */
 function chooseLeadCombo(view: AiView, legalPlays: Combination[]): Combination {
-  const { myHand, seat, difficulty } = view;
+  const { myHand, seat, difficulty, playStyle } = view;
+  const profile = STYLE_PROFILES[playStyle];
   const partner = getPartner(seat);
   const opponents = getOpponents(seat);
   const partnerCards = view.handCounts[partner];
@@ -638,13 +741,14 @@ function chooseLeadCombo(view: AiView, legalPlays: Combination[]): Combination {
   const bombIds = getBombCardIds(myHand);
   const highestUnseen = getHighestUnseenSingleRank(view);
 
-  // 파트너 지원: 개(Dog) 활용 판단
+  // 파트너 지원: 개(Dog) 활용 판단 (수비적일수록 파트너에게 선 양보 빈도 증가)
   const dogCombo = legalPlays.find((p) => p.type === 'dog');
+  const dogPowerLimit = playStyle === 'defensive' ? 58 : playStyle === 'aggressive' ? 36 : 48;
   if (dogCombo && partnerCards > 0 && !iCalledTichu) {
     if (
       partnerCalledTichu ||
-      partnerCards <= 3 ||
-      (myHand.length >= 6 && evaluateHandPower(myHand) < 48)
+      partnerCards <= (playStyle === 'defensive' ? 4 : 3) ||
+      (myHand.length >= 6 && evaluateHandPower(myHand) < dogPowerLimit)
     ) {
       return dogCombo;
     }
@@ -690,7 +794,7 @@ function chooseLeadCombo(view: AiView, legalPlays: Combination[]): Combination {
     }
 
     // 여러 장을 한 번에 털어내는 다장 족보(스트레이트, 풀하우스, 연속페어, 트리플, 페어) 선호
-    score += combo.length * 14;
+    score += combo.length * (14 + profile.multiCardLeadBonus);
 
     // 남은 패 턴 수 감소 효과 (보통/어려움 핵심!)
     if (difficulty !== 'beginner') {
@@ -700,11 +804,11 @@ function chooseLeadCombo(view: AiView, legalPlays: Combination[]): Combination {
       score += (turnsBefore - turnsAfter) * 28;
     }
 
-    // 선공에서는 낮은~중간 랭크부터 처리하고, 최강 카드(용·봉황·A)는 아껴둠 (단, 거의 다 끝났을 땐 강하게 밀어붙임)
-    const lateGame = myHand.length <= 4 || iCalledTichu;
+    // 선공에서는 낮은~중간 랭크부터 처리하고, 최강 카드(용·봉황·A)는 아껴둠 (공격적은 조금 더 일찍 주도권 압박)
+    const lateGame = myHand.length <= (playStyle === 'aggressive' ? 5 : 4) || iCalledTichu;
     if (combo.type === 'single') {
       if (combo.cards[0].special === 'dragon') {
-        score += lateGame ? 18 : -48;
+        score += (lateGame ? 18 : -48) + Math.round(profile.highCardSpendOffset * 0.6);
       } else if (combo.cards[0].special === 'phoenix') {
         score += lateGame ? 5 : -42; // 봉황은 후공 +0.5나 와일드카드가 훨씬 강함
       } else if (combo.cards[0].special === 'mahjong') {
@@ -716,7 +820,7 @@ function chooseLeadCombo(view: AiView, legalPlays: Combination[]): Combination {
       // 상대가 1장 남았는데 낮은 싱글을 내면 상대에게 승리를 헌납!
       if (oppOnOneCard && difficulty !== 'beginner') {
         if (combo.mainRank < highestUnseen && combo.mainRank < 14) {
-          score -= difficulty === 'hard' ? 70 : 40;
+          score -= (difficulty === 'hard' ? 70 : 40) + Math.max(0, profile.oppDangerDefenseBonus);
         }
       }
     } else if (!combo.isBomb) {
@@ -759,22 +863,23 @@ function scoreFollowCombo(
   anyOppDangerous: boolean,
   iCalledTichu: boolean,
 ): number {
-  const { myHand, difficulty } = view;
+  const { myHand, difficulty, playStyle } = view;
+  const profile = STYLE_PROFILES[playStyle];
   const current = view.trick.currentCombo!;
   let score = 15;
 
-  // 1) 폭탄 사용 평가
+  // 1) 폭탄 사용 평가 (성향별 폭탄 기준점 반영)
   if (combo.isBomb) {
     if (partnerIsWinning) return -200; // 파트너에게는 절대 폭탄 금지
-    const bigPoints = trickPoints >= 30 || current.mainRank === 16;
+    const bigPoints = trickPoints >= profile.bombPointThreshold || current.mainRank === 16;
     const stopOppWin = anyOppDangerous;
     const iAlmostOut = myHand.length - combo.length <= 2;
 
     if (iAlmostOut) return 90;
     if (stopOppWin || bigPoints) {
-      return difficulty === 'beginner' ? 20 : 48;
+      return (difficulty === 'beginner' ? 20 : 48) + profile.bombUrgencyBonus;
     }
-    return -55; // 의미 없는 폭탄 낭비 방지
+    return -55 + Math.round(profile.bombUrgencyBonus * 0.5); // 의미 없는 폭탄 낭비 방지
   }
 
   // 2) 폭탄 조각을 쪼개서 일반 플레이하는 것 억제
@@ -795,37 +900,42 @@ function scoreFollowCombo(
     score += (turnsBefore - turnsAfter) * 26;
   }
 
-  // 5) 특수 카드(용·봉황) 과소비 방지
+  // 5) 특수 카드(용·봉황) 및 하이카드 과소비 방지 (성향 반영)
   if (combo.type === 'single' && combo.cards[0].special === 'dragon') {
     if (current.mainRank >= 14 || anyOppDangerous || iCalledTichu || myHand.length <= 4) {
-      score += 24;
+      score += 24 + profile.highCardSpendOffset;
     } else if (trickPoints >= 20) {
-      score += 10;
+      score += 10 + profile.highCardSpendOffset;
     } else {
-      score -= 34; // 낮은 싱글 위에 용 낭비 방지
+      score -= 34 - profile.highCardSpendOffset; // 낮은 싱글 위에 용 낭비 방지
     }
   }
 
   if (combo.cards.some((c) => c.special === 'phoenix')) {
     if (combo.type === 'single') {
       // A(14) 위에 봉황(+0.5 → 14.5)은 최고의 효율!
-      if (current.mainRank >= 13) score += 26;
-      else if (current.mainRank <= 8 && myHand.length > 5 && !anyOppDangerous) score -= 28;
+      if (current.mainRank >= 13) score += 26 + Math.round(profile.highCardSpendOffset * 0.5);
+      else if (current.mainRank <= 8 && myHand.length > 5 && !anyOppDangerous) {
+        score -= 28 - profile.highCardSpendOffset;
+      }
     } else if (combo.length === 2 && current.mainRank <= 9 && myHand.length > 6) {
       score -= 18;
     }
+  } else if (combo.mainRank >= 13 && !anyOppDangerous && trickPoints < 15) {
+    // 수비적 성향은 평범한 트릭에서 K·A 소비를 아낌, 공격적은 적극 투입
+    score += Math.round(profile.highCardSpendOffset * 0.6);
   }
 
   // 6) 점수 트릭 / 위험한 상대 견제 보너스
   if (anyOppDangerous) {
-    score += 24;
+    score += 24 + profile.oppDangerDefenseBonus;
     // 어려움: 상대가 위험할 땐 보스 카드로 확실히 선을 끊어옴
     if (difficulty === 'hard' && combo.type === 'single' && combo.mainRank >= highestUnseen) {
       score += 18;
     }
   }
   if (trickPoints >= 20) {
-    score += 16;
+    score += 16 + (playStyle === 'aggressive' ? 6 : 0);
   }
 
   // 7) 내가 티츄를 불렀으면 적극적으로 선을 쟁취
@@ -850,7 +960,8 @@ function scoreFollowCombo(
  * 반환값: 끼어들 폭탄 Combination, 아니면 null
  */
 export function decideAiBombInterrupt(view: AiView): Combination | null {
-  const { trick, myHand, seat, difficulty } = view;
+  const { trick, myHand, seat, difficulty, playStyle } = view;
+  const profile = STYLE_PROFILES[playStyle];
   if (!trick.currentCombo || trick.currentCombo.type === 'dog') return null;
   if (trick.lastPlayer === null || trick.lastPlayer === seat) return null;
 
@@ -874,13 +985,20 @@ export function decideAiBombInterrupt(view: AiView): Combination | null {
     return weakestBomb;
   }
 
-  // 2) 상대가 방금 완주 직전(1~2장)이거나 티츄 선언자가 강한 패로 선을 잡으려 할 때 차단!
-  if (lastPlayerCards <= 2 || (lastPlayerCalledTichu && lastPlayerCards <= 4)) {
+  // 2) 상대가 방금 완주 직전(공격적: ≤3장, 균형/수비: ≤2장)이거나 티츄 선언자가 강한 패로 선을 잡으려 할 때 차단!
+  const dangerCardThreshold = playStyle === 'aggressive' ? 3 : 2;
+  if (lastPlayerCards <= dangerCardThreshold || (lastPlayerCalledTichu && lastPlayerCards <= 4)) {
     return weakestBomb;
   }
 
-  // 3) 어려움/보통: 용이 걸린 대형 점수 트릭(35점 이상)을 뺏어올 수 있을 때
-  if (difficulty !== 'beginner' && (wonWithDragon || trickPoints >= 35)) {
+  // 3) 성향별 점수 트릭 탈취 (공격적: 20점↑, 균형: 35점↑, 수비적: 40점↑ 또는 용 트릭)
+  const interruptPointLimit =
+    playStyle === 'aggressive'
+      ? profile.bombPointThreshold
+      : playStyle === 'defensive'
+        ? 40
+        : 35;
+  if (difficulty !== 'beginner' && (wonWithDragon || trickPoints >= interruptPointLimit)) {
     return weakestBomb;
   }
 

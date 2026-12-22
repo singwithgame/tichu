@@ -365,6 +365,38 @@ button {
   font-weight: 700;
 }
 
+.panel-heading--row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.style-random-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  background: rgba(11, 14, 20, 0.55);
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  font-weight: 600;
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+
+.style-random-pill:hover {
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+}
+
+.style-random-pill.is-active {
+  background: rgba(216, 178, 106, 0.18);
+  border-color: var(--gold);
+  color: var(--gold-bright);
+}
+
 .panel-heading__note {
   display: block;
   margin-block-start: 3px;
@@ -421,9 +453,19 @@ button {
 .seat-config-list {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding-block-start: 4px;
+  gap: 8px;
+  padding-block-start: 6px;
   border-block-start: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.seat-config-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 9px 10px;
+  border-radius: var(--radius-sm);
+  background: rgba(11, 14, 20, 0.42);
+  border: 1px solid rgba(255, 255, 255, 0.05);
 }
 
 .seat-config-row {
@@ -431,6 +473,24 @@ button {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+}
+
+.seat-config-subrow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.seat-config-subrow__label {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.seg-btn--xs {
+  padding: 4px 8px;
+  font-size: 0.72rem;
 }
 
 .seat-config-row__meta {
@@ -480,6 +540,10 @@ button {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   inline-size: 100%;
+}
+
+.seg-group--style {
+  grid-template-columns: repeat(4, 1fr);
 }
 
 .seg-btn {
@@ -859,6 +923,27 @@ button {
   font-size: 0.76rem;
   font-weight: 600;
   color: var(--text-secondary);
+}
+
+@media (max-width: 460px) {
+  .seat-panel {
+    padding: 6px 6px;
+  }
+
+  .seat-panel__top {
+    gap: 3px;
+  }
+
+  .seat-panel__name {
+    font-size: 0.7rem;
+    letter-spacing: -0.02em;
+  }
+
+  .seat-panel__diff {
+    font-size: 0.6rem;
+    padding: 1px 4px;
+    letter-spacing: -0.02em;
+  }
 }
 
 /* 중앙 펠트 무대 (overflow: clip으로 좌·우·상단 카드 뒷면 팬의 바깥쪽을 깔끔히 클리핑) */

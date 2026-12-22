@@ -46,6 +46,7 @@ import type {
   Difficulty,
   ExchangeSelection,
   GameState,
+  PlayStyle,
   Seat,
 } from '../engine/types';
 import { soundEngine } from '../utils/sound';
@@ -69,6 +70,12 @@ const DIFF_LABEL_KO: Record<Difficulty, string> = {
   beginner: '입문',
   normal: '보통',
   hard: '어려움',
+};
+
+const STYLE_LABEL_KO: Record<PlayStyle, string> = {
+  aggressive: '공격',
+  balanced: '균형',
+  defensive: '수비',
 };
 
 const WISH_RANKS = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14] as const;
@@ -468,6 +475,8 @@ export function GameTable({
     const isLastPlayer =
       game.phase === 'playing' && game.trick.lastPlayer === seat && game.trick.currentCombo !== null;
 
+    const playStyle = game.playStyles?.[seat] ?? 'balanced';
+
     return (
       <div
         className={`seat-panel ${positionClass} ${isTurn ? 'is-active-turn' : ''} ${
@@ -477,7 +486,9 @@ export function GameTable({
       >
         <div className="seat-panel__top">
           <span className="seat-panel__name">{SEAT_NAMES_KO[seat]}</span>
-          <span className="seat-panel__diff">{DIFF_LABEL_KO[game.difficulties[seat]]}</span>
+          <span className="seat-panel__diff">
+            {DIFF_LABEL_KO[game.difficulties[seat]]}·{STYLE_LABEL_KO[playStyle]}
+          </span>
         </div>
 
         <div className="seat-panel__bottom">

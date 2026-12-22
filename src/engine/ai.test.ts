@@ -16,10 +16,19 @@ import {
   passTurn,
   playCards,
   resolveDragonGift,
+  resolveSeatPlayStyles,
   startNextRound,
   submitAllExchanges,
 } from './game';
-import type { Card, Difficulty, GameState, SeatDifficulties, Suit } from './types';
+import type {
+  Card,
+  Difficulty,
+  GameState,
+  PlayStyle,
+  SeatDifficulties,
+  SeatPlayStyleSettings,
+  Suit,
+} from './types';
 
 function c(suit: Suit, rank: number): Card {
   return { id: `${suit}-${rank}`, suit, rank, special: null };
@@ -223,5 +232,51 @@ describe('대규모 AI 자동 시뮬레이션 (100+ 라운드 무결점 검증)'
     }
 
     expect(totalRounds).toBeGreaterThanOrEqual(100);
+  });
+
+  it('성향(공격/균형/수비) 및 랜덤 배정이 정상 동작하고 공격 성향이 수비 성향보다 티츄 선언을 더 자주 한다', () => {
+    const validStyles = new Set<PlayStyle>(['aggressive', 'balanced', 'defensive']);
+    const seenRandom = new Set<PlayStyle>();
+
+    // 랜덤 설정이 여러 시드에서 실제 3가지 성향으로 다양하게 확정되는지 확인
+    for (let seed = 1; seed <= 30; seed++) {
+      const resolved = resolveSeatPlayStyles(
+        { 1: 'random', 2: 'aggressive', 3: 'random' },
+        seed,
+      );
+      expect(validStyles.has(resolved[1])).toBe(true);
+      expect(resolved[2]).toBe('aggressive');
+      expect(validStyles.has(resolved[3])).toBe(true);
+      seenRandom.add(resolved[1]);
+      seenRandom.add(resolved[3]);
+    }
+    expect(seenRandom.size).toBe(3);
+
+    // 동일한 40개 시드에서 공격 성향 vs 수비 성향의 티츄 선언 빈도 비교
+    const diffs: SeatDifficulties = { 1: 'hard', 2: 'hard', 3: 'hard' };
+    const aggSettings: SeatPlayStyleSettings = {
+      1: 'aggressive',
+      2: 'aggressive',
+      3: 'aggressive',
+    };
+    const defSettings: SeatPlayStyleSettings = {
+      1: 'defensive',
+      2: 'defensive',
+      3: 'defensive',
+    };
+
+    let aggCalls = 0;
+    let defCalls = 0;
+
+    for (let i = 0; i < 40; i++) {
+      const seed = 9000 + i * 31;
+      const sAgg = simulateOneRound(createMatch(diffs, seed, aggSettings), 'hard');
+      const sDef = simulateOneRound(createMatch(diffs, seed, defSettings), 'hard');
+
+      aggCalls += sAgg.lastRoundBreakdown!.tichuAdjustments.filter((a) => a.seat !== 0).length;
+      defCalls += sDef.lastRoundBreakdown!.tichuAdjustments.filter((a) => a.seat !== 0).length;
+    }
+
+    expect(aggCalls).toBeGreaterThan(defCalls);
   });
 });

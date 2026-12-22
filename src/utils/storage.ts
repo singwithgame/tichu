@@ -1,6 +1,12 @@
 // 오프라인 로컬 저장소 관리: 진행 중인 매치 자동 저장, 좌석별 난이도, 게임 설정, 로컬 전적 통계
 
-import type { GameState, LocalStats, SeatDifficulties } from '../engine/types';
+import type {
+  GameState,
+  LocalStats,
+  PlayStyleSetting,
+  SeatDifficulties,
+  SeatPlayStyleSettings,
+} from '../engine/types';
 
 const KEYS = {
   SAVED_GAME: 'solo-tichu:saved-game:v1',
@@ -44,6 +50,8 @@ export interface UserPreferences {
   /** 선택된 카드 덱 일러스트 테마 */
   cardTheme: CardTheme;
   defaultDifficulties: SeatDifficulties;
+  /** 좌석별 기본 AI 성향 설정 ('random' 포함) */
+  defaultPlayStyles: SeatPlayStyleSettings;
 }
 
 export const DEFAULT_DIFFICULTIES: SeatDifficulties = {
@@ -52,12 +60,19 @@ export const DEFAULT_DIFFICULTIES: SeatDifficulties = {
   3: 'normal',
 };
 
+export const DEFAULT_PLAY_STYLES: SeatPlayStyleSettings = {
+  1: 'balanced',
+  2: 'balanced',
+  3: 'balanced',
+};
+
 export const DEFAULT_PREFS: UserPreferences = {
   soundEnabled: true,
   aiDelayMs: 1300,
   showTrickPoints: false,
   cardTheme: 'minimal',
   defaultDifficulties: { ...DEFAULT_DIFFICULTIES },
+  defaultPlayStyles: { ...DEFAULT_PLAY_STYLES },
 };
 
 export const EMPTY_STATS: LocalStats = {
@@ -113,6 +128,13 @@ function normalizeCardTheme(val: unknown): CardTheme {
   return DEFAULT_PREFS.cardTheme;
 }
 
+function normalizePlayStyleSetting(val: unknown): PlayStyleSetting {
+  if (val === 'aggressive' || val === 'balanced' || val === 'defensive' || val === 'random') {
+    return val;
+  }
+  return 'balanced';
+}
+
 /** 진행 중인 매치 상태 저장 */
 export function saveGameState(state: GameState): void {
   safeSetItem(KEYS.SAVED_GAME, JSON.stringify(state));
@@ -125,10 +147,11 @@ export function loadSavedGameState(): GameState | null {
   try {
     const parsed = JSON.parse(raw) as GameState;
     if (parsed && parsed.version === 1 && parsed.hands && parsed.scores) {
-      // 이전 저장 데이터 호환: bombsUsedThisRound 누락 시 안전 초기화
+      // 이전 저장 데이터 호환: bombsUsedThisRound / playStyles 누락 시 안전 초기화
       return {
         ...parsed,
         bombsUsedThisRound: parsed.bombsUsedThisRound ?? { our: 0, opp: 0 },
+        playStyles: parsed.playStyles ?? { 1: 'balanced', 2: 'balanced', 3: 'balanced' },
       };
     }
     return null;
@@ -149,6 +172,7 @@ export function loadPreferences(): UserPreferences {
     return {
       ...DEFAULT_PREFS,
       defaultDifficulties: { ...DEFAULT_DIFFICULTIES },
+      defaultPlayStyles: { ...DEFAULT_PLAY_STYLES },
     };
   }
   try {
@@ -163,11 +187,17 @@ export function loadPreferences(): UserPreferences {
         2: parsed.defaultDifficulties?.[2] ?? 'normal',
         3: parsed.defaultDifficulties?.[3] ?? 'normal',
       },
+      defaultPlayStyles: {
+        1: normalizePlayStyleSetting(parsed.defaultPlayStyles?.[1]),
+        2: normalizePlayStyleSetting(parsed.defaultPlayStyles?.[2]),
+        3: normalizePlayStyleSetting(parsed.defaultPlayStyles?.[3]),
+      },
     };
   } catch {
     return {
       ...DEFAULT_PREFS,
       defaultDifficulties: { ...DEFAULT_DIFFICULTIES },
+      defaultPlayStyles: { ...DEFAULT_PLAY_STYLES },
     };
   }
 }

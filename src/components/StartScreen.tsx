@@ -1,5 +1,11 @@
-import { BarChart3, Download, Play, RotateCcw, Sparkles } from 'lucide-react';
-import type { Difficulty, GameState, SeatDifficulties } from '../engine/types';
+import { BarChart3, Download, Play, RotateCcw, Shuffle, Sparkles } from 'lucide-react';
+import type {
+  Difficulty,
+  GameState,
+  PlayStyleSetting,
+  SeatDifficulties,
+  SeatPlayStyleSettings,
+} from '../engine/types';
 import { getCardAssetDir } from '../utils/storage';
 import type { AiDelayOption, CardTheme, UserPreferences } from '../utils/storage';
 import { SettingsFields } from './SettingsControls';
@@ -10,6 +16,8 @@ interface StartScreenProps {
   isStandalone: boolean;
   onChangeDifficulty: (seat: 1 | 2 | 3, diff: Difficulty) => void;
   onApplyPreset: (preset: SeatDifficulties) => void;
+  onChangePlayStyle: (seat: 1 | 2 | 3, style: PlayStyleSetting) => void;
+  onApplyAllPlayStyles: (styles: SeatPlayStyleSettings) => void;
   onChangeAiDelay: (ms: AiDelayOption) => void;
   onChangeCardTheme: (theme: CardTheme) => void;
   onToggleTrickPoints: () => void;
@@ -24,6 +32,13 @@ const DIFF_OPTIONS: Array<{ value: Difficulty; label: string }> = [
   { value: 'beginner', label: '입문' },
   { value: 'normal', label: '보통' },
   { value: 'hard', label: '어려움' },
+];
+
+const STYLE_OPTIONS: Array<{ value: PlayStyleSetting; label: string }> = [
+  { value: 'random', label: '랜덤' },
+  { value: 'aggressive', label: '공격' },
+  { value: 'balanced', label: '균형' },
+  { value: 'defensive', label: '수비' },
 ];
 
 const PRESETS: Array<{ id: string; label: string; desc: string; config: SeatDifficulties }> = [
@@ -63,6 +78,8 @@ export function StartScreen({
   isStandalone,
   onChangeDifficulty,
   onApplyPreset,
+  onChangePlayStyle,
+  onApplyAllPlayStyles,
   onChangeAiDelay,
   onChangeCardTheme,
   onToggleTrickPoints,
@@ -75,6 +92,9 @@ export function StartScreen({
   const base = import.meta.env.BASE_URL;
   const cardDir = getCardAssetDir(prefs.cardTheme);
   const difficulties = prefs.defaultDifficulties;
+  const playStyles = prefs.defaultPlayStyles;
+  const allStylesRandom =
+    playStyles[1] === 'random' && playStyles[2] === 'random' && playStyles[3] === 'random';
   const hasActiveSavedMatch = savedGame !== null && savedGame.phase !== 'match_over';
 
   return (
@@ -91,7 +111,7 @@ export function StartScreen({
               />
             </div>
             <div>
-              <h1 className="start-title">TICHU</h1>
+              <h1 className="start-title">티츄 트레이닝</h1>
               <span className="start-subtitle">1000점 매치</span>
             </div>
           </div>
@@ -140,10 +160,26 @@ export function StartScreen({
           </section>
         )}
 
-        {/* 좌석별 AI 난이도 설정 */}
-        <section className="difficulty-panel" aria-label="좌석별 AI 난이도 설정">
-          <div className="panel-heading">
-            <h2>좌석별 AI 난이도</h2>
+        {/* 좌석별 AI 난이도 & 성향 설정 */}
+        <section className="difficulty-panel" aria-label="좌석별 AI 설정">
+          <div className="panel-heading panel-heading--row">
+            <h2>좌석별 AI 설정</h2>
+            <button
+              type="button"
+              className={`style-random-pill ${allStylesRandom ? 'is-active' : ''}`}
+              onClick={() =>
+                onApplyAllPlayStyles(
+                  allStylesRandom
+                    ? { 1: 'balanced', 2: 'balanced', 3: 'balanced' }
+                    : { 1: 'random', 2: 'random', 3: 'random' },
+                )
+              }
+              aria-pressed={allStylesRandom}
+              data-testid="style-all-random-btn"
+            >
+              <Shuffle size={13} />
+              <span>성향 전체 랜덤</span>
+            </button>
           </div>
 
           <div className="preset-grid">
@@ -175,31 +211,53 @@ export function StartScreen({
                 { seat: 1 as const, name: '오른쪽 상대', role: '상대 팀' },
               ] as const
             ).map(({ seat, name, role }) => (
-              <div key={seat} className="seat-config-row">
-                <div className="seat-config-row__meta">
-                  <span className="seat-config-row__name">{name}</span>
-                  <span
-                    className={`seat-config-row__role ${
-                      seat === 2 ? 'is-our' : 'is-opp'
-                    }`}
-                  >
-                    {role}
-                  </span>
-                </div>
-                <div className="seg-group" role="group" aria-label={`${name} 난이도`}>
-                  {DIFF_OPTIONS.map((opt) => (
-                    <button
-                      key={opt.value}
-                      type="button"
-                      className={`seg-btn ${
-                        difficulties[seat] === opt.value ? 'is-selected' : ''
+              <div key={seat} className="seat-config-card">
+                <div className="seat-config-row">
+                  <div className="seat-config-row__meta">
+                    <span className="seat-config-row__name">{name}</span>
+                    <span
+                      className={`seat-config-row__role ${
+                        seat === 2 ? 'is-our' : 'is-opp'
                       }`}
-                      onClick={() => onChangeDifficulty(seat, opt.value)}
-                      aria-pressed={difficulties[seat] === opt.value}
                     >
-                      {opt.label}
-                    </button>
-                  ))}
+                      {role}
+                    </span>
+                  </div>
+                  <div className="seg-group" role="group" aria-label={`${name} 난이도`}>
+                    {DIFF_OPTIONS.map((opt) => (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        className={`seg-btn ${
+                          difficulties[seat] === opt.value ? 'is-selected' : ''
+                        }`}
+                        onClick={() => onChangeDifficulty(seat, opt.value)}
+                        aria-pressed={difficulties[seat] === opt.value}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="seat-config-subrow">
+                  <span className="seat-config-subrow__label">성향</span>
+                  <div className="seg-group seg-group--style" role="group" aria-label={`${name} 성향`}>
+                    {STYLE_OPTIONS.map((opt) => (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        className={`seg-btn seg-btn--xs ${
+                          playStyles[seat] === opt.value ? 'is-selected' : ''
+                        }`}
+                        onClick={() => onChangePlayStyle(seat, opt.value)}
+                        aria-pressed={playStyles[seat] === opt.value}
+                        data-testid={`seat-${seat}-style-${opt.value}`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </div>
             ))}

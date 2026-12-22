@@ -6,7 +6,14 @@ import { SettingsModal } from './components/SettingsControls';
 import { StartScreen } from './components/StartScreen';
 import { StatsModal } from './components/StatsModal';
 import { createMatch } from './engine/game';
-import type { Difficulty, GameState, LocalStats, SeatDifficulties } from './engine/types';
+import type {
+  Difficulty,
+  GameState,
+  LocalStats,
+  PlayStyleSetting,
+  SeatDifficulties,
+  SeatPlayStyleSettings,
+} from './engine/types';
 import { soundEngine } from './utils/sound';
 import {
   clearSavedGameState,
@@ -98,6 +105,23 @@ export function App() {
     }));
   };
 
+  const handleChangePlayStyle = (seat: 1 | 2 | 3, style: PlayStyleSetting) => {
+    setPrefs((prev) => ({
+      ...prev,
+      defaultPlayStyles: {
+        ...prev.defaultPlayStyles,
+        [seat]: style,
+      },
+    }));
+  };
+
+  const handleApplyAllPlayStyles = (styles: SeatPlayStyleSettings) => {
+    setPrefs((prev) => ({
+      ...prev,
+      defaultPlayStyles: { ...styles },
+    }));
+  };
+
   const handleChangeAiDelay = (ms: AiDelayOption) => {
     setPrefs((prev) => ({ ...prev, aiDelayMs: ms }));
   };
@@ -126,7 +150,11 @@ export function App() {
 
   const handleStartNewMatch = () => {
     soundEngine.playSelect();
-    const fresh = createMatch(prefs.defaultDifficulties);
+    const fresh = createMatch(
+      prefs.defaultDifficulties,
+      undefined,
+      prefs.defaultPlayStyles,
+    );
     saveGameState(fresh);
     setSavedGame(fresh);
     setActiveGame(fresh);
@@ -160,6 +188,8 @@ export function App() {
           isStandalone={isStandalone}
           onChangeDifficulty={handleChangeDifficulty}
           onApplyPreset={handleApplyPreset}
+          onChangePlayStyle={handleChangePlayStyle}
+          onApplyAllPlayStyles={handleApplyAllPlayStyles}
           onChangeAiDelay={handleChangeAiDelay}
           onChangeCardTheme={handleChangeCardTheme}
           onToggleTrickPoints={handleToggleTrickPoints}
