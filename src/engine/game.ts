@@ -97,6 +97,7 @@ export function createMatch(
         3: { givenTo: {}, receivedFrom: {} },
       },
       playedCardsPublic: [],
+      bombsUsedThisRound: { our: 0, opp: 0 },
       lastActionText: '새 게임이 시작되었습니다. 처음 8장을 보고 라지 티츄 여부를 결정하세요.',
       lastRoundBreakdown: null,
       roundHistory: [],
@@ -149,6 +150,7 @@ export function dealRound(prevState: GameState, seed?: number): GameState {
       3: { givenTo: {}, receivedFrom: {} },
     },
     playedCardsPublic: [],
+    bombsUsedThisRound: { our: 0, opp: 0 },
     lastActionText: `${nextRound}라운드 시작 — 8장을 확인하고 라지 티츄 선언 여부를 선택하세요.`,
     lastRoundBreakdown: null,
   };
@@ -457,6 +459,13 @@ export function playCards(
   const hands: Record<Seat, Card[]> = { ...state.hands, [seat]: nextHand };
   const hasPlayedCard = { ...state.hasPlayedCard, [seat]: true };
   const playedCardsPublic = [...state.playedCardsPublic, ...combo.cards];
+  const prevBombs = state.bombsUsedThisRound ?? { our: 0, opp: 0 };
+  const bombsUsedThisRound = combo.isBomb
+    ? {
+        ...prevBombs,
+        [getTeam(seat)]: prevBombs[getTeam(seat)] + 1,
+      }
+    : prevBombs;
 
   // 참새 소원 충족 여부 확인
   let activeWish = state.activeWish;
@@ -523,6 +532,7 @@ export function playCards(
     hands,
     hasPlayedCard,
     playedCardsPublic,
+    bombsUsedThisRound,
     finishOrder,
     activeWish,
     trick: updatedTrick,
@@ -800,12 +810,17 @@ export function finalizeRound(state: GameState): GameState {
     opp: state.scores.opp + roundTotal.opp,
   };
 
+  const bombsUsed = state.bombsUsedThisRound
+    ? { ...state.bombsUsedThisRound }
+    : { our: 0, opp: 0 };
+
   const breakdown: RoundScoreBreakdown = {
     roundNumber: state.roundNumber,
     oneTwoTeam,
     finishOrder,
     cardPoints,
     tichuAdjustments,
+    bombsUsed,
     roundTotal,
     cumulativeScores,
   };

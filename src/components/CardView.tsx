@@ -1,11 +1,8 @@
 import { formatCardName, formatRank } from '../engine/deck';
 import type { Card, Suit } from '../engine/types';
-import { getCardAssetDir } from '../utils/storage';
-import type { CardTheme } from '../utils/storage';
 
 interface CardViewProps {
   card?: Card;
-  theme?: CardTheme;
   faceDown?: boolean;
   selected?: boolean;
   highlighted?: boolean;
@@ -16,14 +13,13 @@ interface CardViewProps {
   badge?: string;
 }
 
-/** 선택된 테마(클래식 / 모던)에 따른 전체 56장 덱 개별 일러스트 WebP 경로 반환 */
-function getCardArtSrc(card: Card, theme: CardTheme): string {
+/** 전체 56장 덱 모든 카드의 개별 일러스트 WebP 경로 반환 */
+function getCardArtSrc(card: Card): string {
   const base = import.meta.env.BASE_URL;
-  const dir = getCardAssetDir(theme);
   if (card.special !== null) {
-    return `${base}${dir}/${card.special}.webp`;
+    return `${base}cards/${card.special}.webp`;
   }
-  return `${base}${dir}/${card.suit}-${card.rank}.webp`;
+  return `${base}cards/${card.suit}-${card.rank}.webp`;
 }
 
 /** 4색 티츄 문양 유려한 아르누보 곡선 SVG 코너 아이콘 (옥·검·탑·별) */
@@ -99,7 +95,6 @@ function getSpecialShortLabel(special: NonNullable<Card['special']>): {
 
 export function CardView({
   card,
-  theme = 'classic',
   faceDown = false,
   selected = false,
   highlighted = false,
@@ -109,16 +104,15 @@ export function CardView({
   badge,
 }: CardViewProps) {
   const base = import.meta.env.BASE_URL;
-  const dir = getCardAssetDir(theme);
 
   if (faceDown || !card) {
     return (
       <div
-        className={`tichu-card tichu-card--back tichu-card--theme-${theme} tichu-card--${size}`}
+        className={`tichu-card tichu-card--back tichu-card--${size}`}
         aria-label="카드 뒷면"
       >
         <img
-          src={`${base}${dir}/card-back.webp`}
+          src={`${base}cards/card-back.webp`}
           alt=""
           className="tichu-card__back-img"
           draggable={false}
@@ -127,7 +121,7 @@ export function CardView({
     );
   }
 
-  const artSrc = getCardArtSrc(card, theme);
+  const artSrc = getCardArtSrc(card);
   const isSpecial = card.special !== null;
   const suitClass = card.suit ? `tichu-card--${card.suit}` : `tichu-card--${card.special}`;
   const isPointCard =
@@ -148,7 +142,6 @@ export function CardView({
       type={onClick ? 'button' : undefined}
       className={[
         'tichu-card',
-        `tichu-card--theme-${theme}`,
         `tichu-card--${size}`,
         suitClass,
         'tichu-card--illustrated',

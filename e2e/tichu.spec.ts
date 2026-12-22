@@ -66,9 +66,11 @@ test.describe('솔로 티츄 E2E 실전 검증', () => {
       'true',
     );
 
-    // 전적 통계 네이티브 <dialog> 열기 및 닫기
+    // 전적 통계 네이티브 <dialog> 열기: 우리 팀 원투 달성 & 원투 당함 표시 확인
     await page.getByRole('button', { name: '전적' }).click();
     await expect(page.getByRole('heading', { name: '오프라인 전적 통계' })).toBeVisible();
+    await expect(page.getByTestId('stat-onetwo-won')).toBeVisible();
+    await expect(page.getByTestId('stat-onetwo-lost')).toBeVisible();
     await page.getByRole('button', { name: '닫기' }).first().click();
 
     await page.screenshot({ path: `${SCREENSHOT_DIR}/e2e-start-desktop.png` });
@@ -109,26 +111,18 @@ test.describe('솔로 티츄 E2E 실전 검증', () => {
     await expect(page.getByTestId('edge-fan-2')).toBeVisible();
     await expect(page.getByTestId('edge-fan-3')).toBeVisible();
 
-    // 게임 중 설정 모달에서 모던 판타지 테마로 즉시 전환 & 모든 모던 카드 이미지 로드 확인!
+    // 게임 중 상단 점수판 클릭 → 전체 라운드 점수표 모달 확인
+    await page.getByTestId('open-score-history-btn').click();
+    await expect(page.getByRole('heading', { name: '전체 라운드 점수표' })).toBeVisible();
+    await expect(page.locator('dialog[open]').getByTestId('round-history-table')).toBeVisible();
+    await page.locator('dialog[open]').getByRole('button', { name: '닫기' }).last().click();
+
+    // 게임 중 설정 모달 열기/닫기 확인
     await page.getByTestId('open-settings-btn').click();
     await expect(page.getByRole('heading', { name: '게임 설정' })).toBeVisible();
-    const settingsDialog = page.locator('dialog[open]');
-    await settingsDialog.getByTestId('card-theme-modern').click();
-    await expect(settingsDialog.getByTestId('card-theme-modern')).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-    await settingsDialog.getByRole('button', { name: '완료' }).click();
+    await page.locator('dialog[open]').getByRole('button', { name: '완료' }).click();
 
     await page.waitForTimeout(1600);
-    await expect(page.locator('.tichu-card--theme-modern').first()).toBeVisible();
-    await assertAllImagesLoaded(page);
-    await page.screenshot({ path: `${SCREENSHOT_DIR}/e2e-playing-modern-desktop.png` });
-
-    // 다시 클래식 테마로 복귀해 기존 테마도 깨짐 없는지 검증
-    await page.getByTestId('open-settings-btn').click();
-    await page.locator('dialog[open]').getByTestId('card-theme-classic').click();
-    await page.locator('dialog[open]').getByRole('button', { name: '완료' }).click();
     await assertAllImagesLoaded(page);
     await page.screenshot({ path: `${SCREENSHOT_DIR}/e2e-playing-desktop.png` });
 
@@ -294,11 +288,15 @@ test.describe('솔로 티츄 E2E 실전 검증', () => {
     await expect(page.getByTestId('trick-owner-pointer')).toHaveAttribute('data-owner-seat', '1');
     await page.screenshot({ path: `${SCREENSHOT_DIR}/e2e-bomb-interrupt.png` });
 
-    // 원클릭 폭탄 투하 → 포인터가 즉시 나(0)로 전환되어야 함!
+    // 원클릭 폭탄 투하 → 포인터가 나(0)로 전환 & 전체 라운드 점수표에 우리 팀 폭탄 1회 기록 확인!
     await page.getByTestId('quick-bomb-btn').click();
     await expect(page.getByTestId('table-combo')).toContainText('7 포카드 폭탄!');
     await expect(page.getByTestId('trick-owner-pointer')).toHaveAttribute('data-owner-seat', '0');
     await expect(page.locator('[data-testid="player-hand"] .tichu-card')).toHaveCount(2);
+
+    await page.getByTestId('open-score-history-btn').click();
+    await expect(page.locator('dialog[open]').getByTestId('round-history-table')).toContainText('💥1');
+    await page.locator('dialog[open]').getByRole('button', { name: '닫기' }).last().click();
 
     expect(errors).toHaveLength(0);
   });
@@ -371,6 +369,7 @@ test.describe('솔로 티츄 E2E 실전 검증', () => {
 
     await expect(page.getByTestId('round-summary-modal')).toBeVisible();
     await expect(page.getByTestId('round-summary-modal')).toContainText('원투(One-Two) 달성');
+    await expect(page.getByTestId('round-summary-modal')).toContainText('파트너 스몰 ✓');
     await expect(page.getByTestId('score-our')).toHaveText('300');
 
     // 다음 라운드 진입 → 2라운드 8장 선배분 확인

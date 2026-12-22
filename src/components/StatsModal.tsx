@@ -64,9 +64,18 @@ export function StatsModal({ open, stats, onClose, onReset }: StatsModalProps) {
           </strong>
         </div>
 
-        <div className="stat-box stat-box--wide">
-          <span className="stat-box__label">우리 팀 원투(One-Two) 달성</span>
-          <strong className="stat-box__value">{stats.oneTwosAchieved}회</strong>
+        <div className="stat-box">
+          <span className="stat-box__label">우리 팀 원투 달성</span>
+          <strong className="stat-box__value stat-box__value--our" data-testid="stat-onetwo-won">
+            {stats.oneTwosAchieved}회
+          </strong>
+        </div>
+
+        <div className="stat-box">
+          <span className="stat-box__label">원투 당함</span>
+          <strong className="stat-box__value stat-box__value--opp" data-testid="stat-onetwo-lost">
+            {stats.oneTwosConceded}회
+          </strong>
         </div>
       </div>
 

@@ -128,6 +128,8 @@ export interface RoundScoreBreakdown {
     success: boolean;
     delta: number;
   }>;
+  /** 이번 라운드 팀별 폭탄 사용 개수 */
+  bombsUsed: { our: number; opp: number };
   /** 라운드 최종 득점 합계 */
   roundTotal: { our: number; opp: number };
   /** 라운드 반영 후 누적 총점 */
@@ -194,6 +196,8 @@ export interface GameState {
   exchangeMemory: Record<Seat, { givenTo: Partial<Record<Seat, Card>>; receivedFrom: Partial<Record<Seat, Card>> }>;
   /** 이번 라운드 동안 공개된(버려진/트릭에 나온) 카드 목록 (공정 카운팅용) */
   playedCardsPublic: Card[];
+  /** 이번 라운드 동안 팀별 폭탄 사용 개수 */
+  bombsUsedThisRound: { our: number; opp: number };
   /** 최근 액션 로그 (간단한 상황 안내용) */
   lastActionText: string;
   /** 라운드 종료 시 정산 결과 */
@@ -214,6 +218,7 @@ export interface LocalStats {
   highestScore: number;
   roundsPlayed: number;
   oneTwosAchieved: number;
+  oneTwosConceded: number;
   smallTichuAttempted: number;
   smallTichuSucceeded: number;
   grandTichuAttempted: number;

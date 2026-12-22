@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowDownUp,
   BarChart3,
+  ChevronDown,
   Flame,
   Home,
   Settings,
@@ -48,10 +49,10 @@ import type {
   Seat,
 } from '../engine/types';
 import { soundEngine } from '../utils/sound';
-import { getCardAssetDir } from '../utils/storage';
 import type { UserPreferences } from '../utils/storage';
 import { CardView } from './CardView';
 import { ModalDialog } from './ModalDialog';
+import { RoundScoreTable, ScoreHistoryModal } from './RoundScoreTable';
 
 interface GameTableProps {
   game: GameState;
@@ -85,10 +86,9 @@ export function GameTable({
   onOpenStats,
 }: GameTableProps) {
   const base = import.meta.env.BASE_URL;
-  const cardDir = getCardAssetDir(prefs.cardTheme);
-  const cardTheme = prefs.cardTheme;
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [sortDesc, setSortDesc] = useState(false);
+  const [scoreHistoryOpen, setScoreHistoryOpen] = useState(false);
 
   // 교환 슬롯 상태 (좌측 상대 / 파트너 / 우측 상대)
   const [exchangeSlots, setExchangeSlots] = useState<Record<ExchangeSlotKey, Card | null>>({
@@ -442,7 +442,7 @@ export function GameTable({
         {Array.from({ length: count }).map((_, idx) => (
           <span key={idx} className="edge-fan__card">
             <img
-              src={`${base}${cardDir}/card-back.webp`}
+              src={`${base}cards/card-back.webp`}
               alt=""
               className="edge-fan__img"
               draggable={false}
@@ -509,7 +509,14 @@ export function GameTable({
           <Home size={18} />
         </button>
 
-        <div className="scoreboard" aria-label="현재 매치 점수">
+        <button
+          type="button"
+          className="scoreboard scoreboard--btn"
+          onClick={() => setScoreHistoryOpen(true)}
+          aria-label="전체 라운드 점수표 보기"
+          title="전체 라운드 점수표 보기"
+          data-testid="open-score-history-btn"
+        >
           <div className="scoreboard__team is-our">
             <span className="scoreboard__label">우리 팀</span>
             <strong className="scoreboard__val" data-testid="score-our">
@@ -526,7 +533,8 @@ export function GameTable({
               {game.scores.opp}
             </strong>
           </div>
-        </div>
+          <ChevronDown size={14} className="scoreboard__chevron" aria-hidden="true" />
+        </button>
 
         <div className="game-header__right">
           {game.activeWish !== null && (
@@ -633,7 +641,7 @@ export function GameTable({
                       <span className="exchange-slot__label">{slot.label}</span>
                       {card ? (
                         <div className="exchange-slot__card">
-                          <CardView card={card} theme={cardTheme} size="sm" />
+                          <CardView card={card} size="sm" />
                         </div>
                       ) : (
                         <span className="exchange-slot__empty">{slot.hint}</span>
@@ -684,19 +692,7 @@ export function GameTable({
                 )}
               </div>
 
-              {/* 현재 트릭 주인 좌석을 직접 가리키는 4방향 포인터 */}
-              {game.trick.currentCombo && game.trick.lastPlayer !== null && (
-                <div
-                  className={`trick-owner-pointer trick-owner-pointer--seat-${game.trick.lastPlayer}`}
-                  data-testid="trick-owner-pointer"
-                  data-owner-seat={game.trick.lastPlayer}
-                  aria-hidden="true"
-                >
-                  <span className="trick-owner-pointer__arrow" />
-                </div>
-              )}
-
-              {/* 현재 테이블 최상단 조합 */}
+              {/* 현재 테이블 최상단 조합 + 트릭 바로 위·아래·좌·우 방향 화살표 */}
               <div className="trick-cards-area">
                 {game.trick.currentCombo ? (
                   <div
@@ -704,10 +700,22 @@ export function GameTable({
                     className={`trick-combo-display trick-combo-display--from-${game.trick.lastPlayer ?? 0}`}
                     data-testid="table-combo"
                   >
-                    <div className="trick-combo-display__cards">
-                      {game.trick.currentCombo.cards.map((card) => (
-                        <CardView key={card.id} card={card} theme={cardTheme} size="md" />
-                      ))}
+                    <div className="trick-combo-wrap">
+                      {game.trick.lastPlayer !== null && (
+                        <div
+                          className={`trick-owner-pointer trick-owner-pointer--seat-${game.trick.lastPlayer}`}
+                          data-testid="trick-owner-pointer"
+                          data-owner-seat={game.trick.lastPlayer}
+                          aria-hidden="true"
+                        >
+                          <span className="trick-owner-pointer__arrow" />
+                        </div>
+                      )}
+                      <div className="trick-combo-display__cards">
+                        {game.trick.currentCombo.cards.map((card) => (
+                          <CardView key={card.id} card={card} size="md" />
+                        ))}
+                      </div>
                     </div>
                     <div className="trick-combo-display__caption">
                       <span className="trick-combo-display__who">
@@ -907,7 +915,6 @@ export function GameTable({
               <CardView
                 key={card.id}
                 card={card}
-                theme={cardTheme}
                 selected={isSelected}
                 size="lg"
                 badge={getExchangeBadge(card.id)}
@@ -934,15 +941,15 @@ export function GameTable({
             <div className="received-exchange__grid">
               <div className="received-item">
                 <span className="received-item__from">← 왼쪽 상대에게서</span>
-                <CardView card={game.myReceivedExchange.fromLeft} theme={cardTheme} size="md" />
+                <CardView card={game.myReceivedExchange.fromLeft} size="md" />
               </div>
               <div className="received-item is-partner">
                 <span className="received-item__from">↑ 파트너에게서</span>
-                <CardView card={game.myReceivedExchange.fromPartner} theme={cardTheme} size="md" />
+                <CardView card={game.myReceivedExchange.fromPartner} size="md" />
               </div>
               <div className="received-item">
                 <span className="received-item__from">→ 오른쪽 상대에게서</span>
-                <CardView card={game.myReceivedExchange.fromRight} theme={cardTheme} size="md" />
+                <CardView card={game.myReceivedExchange.fromRight} size="md" />
               </div>
             </div>
             <div className="dialog-footer">
@@ -1106,6 +1113,22 @@ export function GameTable({
                     <td>{adj.team === 'opp' ? (adj.delta > 0 ? `+${adj.delta}` : adj.delta) : '-'}</td>
                   </tr>
                 ))}
+                {(game.lastRoundBreakdown.bombsUsed?.our > 0 ||
+                  game.lastRoundBreakdown.bombsUsed?.opp > 0) && (
+                  <tr>
+                    <td>폭탄 사용</td>
+                    <td>
+                      {game.lastRoundBreakdown.bombsUsed.our > 0
+                        ? `💥 ${game.lastRoundBreakdown.bombsUsed.our}회`
+                        : '-'}
+                    </td>
+                    <td>
+                      {game.lastRoundBreakdown.bombsUsed.opp > 0
+                        ? `💥 ${game.lastRoundBreakdown.bombsUsed.opp}회`
+                        : '-'}
+                    </td>
+                  </tr>
+                )}
                 <tr className="score-table__subtotal">
                   <td>이번 라운드 합계</td>
                   <td>
@@ -1126,6 +1149,12 @@ export function GameTable({
                 </tr>
               </tbody>
             </table>
+
+            {/* 전체 라운드별 기록표 */}
+            <div className="summary-history-section">
+              <h2 className="summary-history-section__title">전체 라운드 기록</h2>
+              <RoundScoreTable game={game} />
+            </div>
 
             {game.phase === 'round_summary' &&
               game.scores.our >= TARGET_MATCH_SCORE &&
@@ -1165,6 +1194,12 @@ export function GameTable({
           </div>
         )}
       </ModalDialog>
+      {/* 모달 5: 게임 중 상단 점수판 클릭 시 여는 전체 라운드 점수표 */}
+      <ScoreHistoryModal
+        open={scoreHistoryOpen}
+        game={game}
+        onClose={() => setScoreHistoryOpen(false)}
+      />
     </div>
   );
 }

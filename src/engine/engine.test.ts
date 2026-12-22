@@ -287,6 +287,7 @@ describe('티츄 게임 상태 머신 (교환, 소원, 개, 용 양도, 원투, 
     expect(afterBomb.trick.currentCombo?.type).toBe('bomb_four');
     expect(afterBomb.trick.lastPlayer).toBe(3);
     expect(afterBomb.currentTurn).toBe(0);
+    expect(afterBomb.bombsUsedThisRound).toEqual({ our: 0, opp: 1 });
 
     // 반대로 폭탄 없이 전원 패스하면 용 양도 단계로 진입
     let sDragon = sAfterDragon;

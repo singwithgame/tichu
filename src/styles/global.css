@@ -672,6 +672,21 @@ button {
   min-inline-size: 0;
 }
 
+.scoreboard--btn {
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.scoreboard--btn:hover {
+  border-color: var(--border-strong);
+  background: var(--bg-surface-elevated);
+}
+
+.scoreboard__chevron {
+  color: var(--text-muted);
+  margin-inline-start: -2px;
+  flex-shrink: 0;
+}
+
 .scoreboard__team {
   display: flex;
   align-items: baseline;
@@ -745,6 +760,15 @@ button {
 
   .combo-status {
     font-size: 0.76rem;
+  }
+
+  /* 모바일에서 5장 이상 가로 긴 트릭이 나와도 좌·우 화살표가 확실히 보이도록 여백 확보 */
+  .trick-combo-wrap {
+    max-inline-size: calc(100% - 38px);
+  }
+
+  .trick-combo-display .tichu-card--md {
+    inline-size: clamp(48px, 11.8vw, 62px);
   }
 }
 
@@ -1073,7 +1097,14 @@ button {
   will-change: transform, opacity;
 }
 
-/* 4방향 고정 포인터 (카드 뒷면 팬 안쪽에 깔끔하게 위치해 겹침 방지) */
+/* 트릭 카드 묶음의 바로 위·아래·좌·우에 밀착하는 4방향 포인터 */
+.trick-combo-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
 .trick-owner-pointer {
   position: absolute;
   z-index: 6;
@@ -1081,7 +1112,6 @@ button {
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: opacity 0.2s ease;
 }
 
 .trick-owner-pointer__arrow {
@@ -1089,31 +1119,35 @@ button {
   inline-size: 16px;
   block-size: 10px;
   background: var(--gold-bright);
-  filter: drop-shadow(0 0 8px rgba(242, 211, 148, 0.65));
+  filter: drop-shadow(0 0 8px rgba(242, 211, 148, 0.7));
   clip-path: polygon(50% 0%, 100% 100%, 0% 100%);
 }
 
+/* 파트너(2): 트릭 카드 바로 위 */
 .trick-owner-pointer--seat-2 {
-  inset-block-start: 17px;
+  inset-block-end: calc(100% + 7px);
   inset-inline-start: 50%;
   transform: translateX(-50%);
 }
 
+/* 나(0): 트릭 캡션 바로 아래 */
 .trick-owner-pointer--seat-0 {
-  inset-block-end: 6px;
+  inset-block-start: calc(100% + 38px);
   inset-inline-start: 50%;
   transform: translateX(-50%) rotate(180deg);
 }
 
+/* 왼쪽 상대(3): 트릭 카드 바로 왼쪽 */
 .trick-owner-pointer--seat-3 {
   inset-block-start: 50%;
-  inset-inline-start: 16px;
+  inset-inline-end: calc(100% + 8px);
   transform: translateY(-50%) rotate(-90deg);
 }
 
+/* 오른쪽 상대(1): 트릭 카드 바로 오른쪽 */
 .trick-owner-pointer--seat-1 {
   inset-block-start: 50%;
-  inset-inline-end: 16px;
+  inset-inline-start: calc(100% + 8px);
   transform: translateY(-50%) rotate(90deg);
 }
 
@@ -1450,18 +1484,6 @@ button {
     margin-block-start: -28px;
   }
 
-  .trick-owner-pointer--seat-2 {
-    inset-block-start: 42px;
-  }
-
-  .trick-owner-pointer--seat-3 {
-    inset-inline-start: 42px;
-  }
-
-  .trick-owner-pointer--seat-1 {
-    inset-inline-end: 42px;
-  }
-
   .combo-status {
     text-align: center;
   }
@@ -1570,68 +1592,6 @@ button {
 .tichu-card--dog {
   color: #416080;
   border-color: #aebdce;
-}
-
-/* 모던 판타지 테마 카드 스타일: 화려한 풀블리드 일러스트 위 초고대비 다크글래스 코너 인덱스 */
-.tichu-card--theme-modern {
-  --card-cutout: #0b111e;
-  background: #0b111e;
-  border-color: rgba(154, 210, 255, 0.36);
-}
-
-.tichu-card--theme-modern .tichu-card__corner--tl,
-.tichu-card--theme-modern .tichu-card__corner--br {
-  background: rgba(9, 14, 25, 0.84);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
-}
-
-.tichu-card--theme-modern.tichu-card--jade {
-  color: #52f7ad;
-  border-color: rgba(82, 247, 173, 0.42);
-}
-
-.tichu-card--theme-modern.tichu-card--sword {
-  color: #e4eeff;
-  border-color: rgba(196, 216, 255, 0.44);
-}
-
-.tichu-card--theme-modern.tichu-card--pagoda {
-  color: #5cc8ff;
-  border-color: rgba(92, 200, 255, 0.45);
-}
-
-.tichu-card--theme-modern.tichu-card--star {
-  color: #ff6e8a;
-  border-color: rgba(255, 110, 138, 0.48);
-}
-
-.tichu-card--theme-modern.tichu-card--dragon {
-  color: #6ce5ff;
-  border-color: rgba(108, 229, 255, 0.55);
-}
-
-.tichu-card--theme-modern.tichu-card--phoenix {
-  color: #ff9478;
-  border-color: rgba(255, 148, 120, 0.58);
-}
-
-.tichu-card--theme-modern.tichu-card--mahjong {
-  color: #7bf5ad;
-  border-color: rgba(123, 245, 173, 0.52);
-}
-
-.tichu-card--theme-modern.tichu-card--dog {
-  color: #a6d8ff;
-  border-color: rgba(166, 216, 255, 0.5);
-}
-
-.tichu-card--theme-modern .tichu-card__pts {
-  color: #ffd978;
-}
-
-.tichu-card--theme-modern .tichu-card__pts.is-neg {
-  color: #ff7a8a;
 }
 
 .tichu-card.is-interactive:hover:not(:disabled) {
@@ -2069,7 +2029,163 @@ dialog.tichu-dialog::backdrop {
   color: var(--text-primary);
 }
 
+.stat-box__value--our {
+  color: var(--our-accent);
+}
+
+.stat-box__value--opp {
+  color: var(--opp-accent);
+}
+
 .stat-box__sub {
   font-size: 0.74rem;
   color: var(--text-muted);
+}
+
+/* ==========================================================================
+   전체 라운드 점수표 (RoundScoreTable & ScoreHistoryModal)
+   ========================================================================== */
+
+.summary-history-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-block-start: 10px;
+  border-block-start: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.summary-history-section__title {
+  margin: 0;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--gold);
+}
+
+.rscore-wrap {
+  max-block-size: 260px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(11, 14, 20, 0.5);
+}
+
+.rscore-table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-size: 0.84rem;
+}
+
+.rscore-table th,
+.rscore-table td {
+  padding: 8px 10px;
+  border-block-end: 1px solid rgba(255, 255, 255, 0.06);
+  vertical-align: top;
+}
+
+.rscore-table thead th {
+  position: sticky;
+  inset-block-start: 0;
+  background: #141b27;
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-align: right;
+  z-index: 1;
+}
+
+.rscore-table thead th:first-child {
+  text-align: left;
+  color: var(--text-secondary);
+}
+
+.rscore-table th.is-our,
+.rscore-table td.is-our {
+  color: var(--our-accent);
+}
+
+.rscore-table th.is-opp,
+.rscore-table td.is-opp {
+  color: var(--opp-accent);
+}
+
+.rscore-round {
+  font-weight: 700;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.rscore-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+
+.rscore-pts {
+  font-variant-numeric: tabular-nums;
+  font-size: 0.9rem;
+}
+
+.rscore-badges {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+.rbadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.rbadge--ok {
+  background: rgba(82, 198, 155, 0.16);
+  color: var(--our-accent);
+  border: 1px solid rgba(82, 198, 155, 0.4);
+}
+
+.rbadge--fail {
+  background: rgba(224, 122, 122, 0.16);
+  color: var(--opp-accent);
+  border: 1px solid rgba(224, 122, 122, 0.4);
+}
+
+.rbadge--pending {
+  background: rgba(216, 178, 106, 0.16);
+  color: var(--gold-bright);
+  border: 1px solid rgba(216, 178, 106, 0.4);
+}
+
+.rbadge--onetwo {
+  background: rgba(216, 178, 106, 0.22);
+  color: var(--gold-bright);
+}
+
+.rbadge--bomb {
+  background: rgba(217, 76, 87, 0.2);
+  color: #ff9ba3;
+}
+
+.rscore-live-row {
+  background: rgba(216, 178, 106, 0.05);
+}
+
+.rscore-live-empty,
+.rscore-empty {
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  text-align: center;
+}
+
+.rscore-total-row td {
+  background: rgba(23, 31, 46, 0.92);
+  border-block-end: 0;
+  border-block-start: 1px solid var(--border-subtle);
+  font-size: 0.95rem;
+  font-weight: 800;
 }
