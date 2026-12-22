@@ -111,7 +111,7 @@ export function StartScreen({
               />
             </div>
             <div>
-              <h1 className="start-title">티츄 트레이닝</h1>
+              <h1 className="start-title">Tichu Training</h1>
               <span className="start-subtitle">1000점 매치</span>
             </div>
           </div>

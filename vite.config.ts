@@ -14,8 +14,8 @@ export default defineConfig({
       // workbox.globPatterns가 dist 내 모든 코드·아이콘·57장 카드 WebP를 중복 없이 자동 프리캐싱합니다.
       includeAssets: [],
       manifest: {
-        name: '티츄 트레이닝',
-        short_name: '티츄 트레이닝',
+        name: 'Tichu Training',
+        short_name: 'Tichu Training',
         description: '혼자서 오프라인으로 실전 감각을 키우는 티츄 트레이닝 앱',
         lang: 'ko',
         theme_color: '#0e1116',

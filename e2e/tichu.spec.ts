@@ -38,8 +38,8 @@ test.describe('솔로 티츄 E2E 실전 검증', () => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto('/');
 
-    // 시작 화면: 앱 이름(티츄 트레이닝), 설치 안내 및 전적 모달, 방 설정 확인
-    await expect(page.getByRole('heading', { name: '티츄 트레이닝', exact: true })).toBeVisible();
+    // 시작 화면: 앱 이름(Tichu Training), 설치 안내 및 전적 모달, 방 설정 확인
+    await expect(page.getByRole('heading', { name: 'Tichu Training', exact: true })).toBeVisible();
     await expect(page.locator('body')).not.toContainText('광고 없이');
     await expect(page.locator('body')).not.toContainText('100% 공식 룰');
     await assertAllImagesLoaded(page);
