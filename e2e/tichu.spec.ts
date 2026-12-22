@@ -49,8 +49,12 @@ test.describe('솔로 티츄 E2E 실전 검증', () => {
     await expect(page.getByRole('heading', { name: '앱 설치 안내' })).toBeVisible();
     await page.getByRole('button', { name: '닫기' }).first().click();
 
-    // 방 만들기 설정에서 AI 대기 시간(빠름 0.7초) 및 트릭 점수 표시 조정
+    // 방 만들기 설정: 기본 테마가 모던 미니멀인지 확인하고, AI 대기 시간(빠름 0.7초) 및 트릭 점수 표시 조정
     const startScope = page.locator('.start-screen');
+    await expect(startScope.getByTestId('card-theme-minimal')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
     await startScope.getByTestId('ai-delay-700').click();
     await expect(startScope.getByTestId('ai-delay-700')).toHaveAttribute('aria-pressed', 'true');
     await startScope.getByTestId('toggle-trick-points').click();
@@ -66,9 +70,12 @@ test.describe('솔로 티츄 E2E 실전 검증', () => {
       'true',
     );
 
-    // 전적 통계 네이티브 <dialog> 열기: 우리 팀 원투 달성 & 원투 당함 표시 확인
+    // 전적 통계 네이티브 <dialog> 열기: 나의 라운드별 등수 비율 & 원투 달성/당함 표시 확인
     await page.getByRole('button', { name: '전적' }).click();
     await expect(page.getByRole('heading', { name: '오프라인 전적 통계' })).toBeVisible();
+    await expect(page.getByTestId('stat-rank-distribution')).toBeVisible();
+    await expect(page.getByTestId('stat-rank-1')).toBeVisible();
+    await expect(page.getByTestId('stat-rank-4')).toBeVisible();
     await expect(page.getByTestId('stat-onetwo-won')).toBeVisible();
     await expect(page.getByTestId('stat-onetwo-lost')).toBeVisible();
     await page.getByRole('button', { name: '닫기' }).first().click();
@@ -117,9 +124,18 @@ test.describe('솔로 티츄 E2E 실전 검증', () => {
     await expect(page.locator('dialog[open]').getByTestId('round-history-table')).toBeVisible();
     await page.locator('dialog[open]').getByRole('button', { name: '닫기' }).last().click();
 
-    // 게임 중 설정 모달 열기/닫기 확인
+    // 게임 중 설정 모달 열기 → 클래식 일러스트 테마로 전환 후 모든 카드 정상 로드 확인 → 다시 모던 미니멀(기본)로 복원
     await page.getByTestId('open-settings-btn').click();
     await expect(page.getByRole('heading', { name: '게임 설정' })).toBeVisible();
+    await page.locator('dialog[open]').getByTestId('card-theme-classic').click();
+    await expect(
+      page.locator('dialog[open]').getByTestId('card-theme-classic'),
+    ).toHaveAttribute('aria-pressed', 'true');
+    await page.locator('dialog[open]').getByRole('button', { name: '완료' }).click();
+    await assertAllImagesLoaded(page);
+
+    await page.getByTestId('open-settings-btn').click();
+    await page.locator('dialog[open]').getByTestId('card-theme-minimal').click();
     await page.locator('dialog[open]').getByRole('button', { name: '완료' }).click();
 
     await page.waitForTimeout(1600);
@@ -351,6 +367,23 @@ test.describe('솔로 티츄 E2E 실전 검증', () => {
 
     await page.addInitScript((saved) => {
       window.localStorage.setItem('solo-tichu:saved-game:v1', JSON.stringify(saved));
+      window.localStorage.setItem(
+        'solo-tichu:stats:v1',
+        JSON.stringify({
+          matchesPlayed: 8,
+          matchesWon: 5,
+          matchesLost: 3,
+          highestScore: 1185,
+          roundsPlayed: 42,
+          finishRankCounts: { 1: 15, 2: 12, 3: 8, 4: 5 },
+          oneTwosAchieved: 4,
+          oneTwosConceded: 2,
+          smallTichuAttempted: 10,
+          smallTichuSucceeded: 7,
+          grandTichuAttempted: 3,
+          grandTichuSucceeded: 2,
+        }),
+      );
     }, bombScenarioState);
 
     await page.goto('/');
@@ -380,6 +413,14 @@ test.describe('솔로 티츄 E2E 실전 검증', () => {
     await expect(page.locator('dialog[open]').getByTestId('round-history-table')).toContainText('💥1');
     await expect(page.locator('dialog[open]').getByTestId('round-history-table')).toContainText('원투');
     await page.screenshot({ path: `${SCREENSHOT_DIR}/e2e-score-history.png` });
+    await page.locator('dialog[open]').getByRole('button', { name: '닫기' }).last().click();
+
+    // 전적 통계 모달 스크린샷 및 나의 라운드별 등수 비율 검증 (15/40 = 38%)
+    await page.getByRole('button', { name: '전적 통계 보기' }).click();
+    await expect(page.getByTestId('stat-rank-1')).toContainText('38%');
+    await expect(page.getByTestId('stat-rank-1')).toContainText('15회');
+    await expect(page.getByTestId('stat-rank-4')).toContainText('13%');
+    await page.screenshot({ path: `${SCREENSHOT_DIR}/e2e-stats-modal.png` });
     await page.locator('dialog[open]').getByRole('button', { name: '닫기' }).last().click();
 
     expect(errors).toHaveLength(0);

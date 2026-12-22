@@ -210,6 +210,14 @@ export interface GameState {
   statsRecorded: boolean;
 }
 
+/** 나의 라운드별 완주 등수(1~4등) 누적 횟수 */
+export interface FinishRankCounts {
+  1: number;
+  2: number;
+  3: number;
+  4: number;
+}
+
 /** 기기 로컬에 저장되는 오프라인 전적 통계 */
 export interface LocalStats {
   matchesPlayed: number;
@@ -217,6 +225,8 @@ export interface LocalStats {
   matchesLost: number;
   highestScore: number;
   roundsPlayed: number;
+  /** 나의 라운드별 등수(1~4등) 달성 횟수 */
+  finishRankCounts: FinishRankCounts;
   oneTwosAchieved: number;
   oneTwosConceded: number;
   smallTichuAttempted: number;

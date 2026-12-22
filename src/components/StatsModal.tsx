@@ -14,6 +14,13 @@ function formatRate(success: number, total: number): string {
   return `${Math.round((success / total) * 100)}% (${success}/${total})`;
 }
 
+const RANK_META = [
+  { rank: 1 as const, label: '1등', tone: 'is-1st' },
+  { rank: 2 as const, label: '2등', tone: 'is-2nd' },
+  { rank: 3 as const, label: '3등', tone: 'is-3rd' },
+  { rank: 4 as const, label: '4등', tone: 'is-4th' },
+] as const;
+
 export function StatsModal({ open, stats, onClose, onReset }: StatsModalProps) {
   const [confirmingReset, setConfirmingReset] = useState(false);
 
@@ -21,6 +28,10 @@ export function StatsModal({ open, stats, onClose, onReset }: StatsModalProps) {
     stats.matchesPlayed > 0
       ? `${Math.round((stats.matchesWon / stats.matchesPlayed) * 100)}%`
       : '-';
+
+  const ranks = stats.finishRankCounts ?? { 1: 0, 2: 0, 3: 0, 4: 0 };
+  const totalRanked = ranks[1] + ranks[2] + ranks[3] + ranks[4];
+  const unrankedOneTwoLoss = Math.max(0, stats.roundsPlayed - totalRanked);
 
   const handleClose = () => {
     setConfirmingReset(false);
@@ -33,7 +44,7 @@ export function StatsModal({ open, stats, onClose, onReset }: StatsModalProps) {
       title="오프라인 전적 통계"
       dismissible
       onClose={handleClose}
-      maxWidth="sm"
+      maxWidth="md"
     >
       <div className="stats-grid">
         <div className="stat-box stat-box--accent">
@@ -48,6 +59,54 @@ export function StatsModal({ open, stats, onClose, onReset }: StatsModalProps) {
           <span className="stat-box__label">최고 점수</span>
           <strong className="stat-box__value">{stats.highestScore.toLocaleString()}</strong>
           <span className="stat-box__sub">누적 {stats.roundsPlayed}라운드 플레이</span>
+        </div>
+
+        {/* 나의 라운드별 완주 등수(1~4등) 비율 */}
+        <div className="stat-box stat-box--wide" data-testid="stat-rank-distribution">
+          <div className="rank-dist-head">
+            <span className="stat-box__label">나의 라운드별 등수 비율</span>
+            {unrankedOneTwoLoss > 0 && (
+              <span className="stat-box__sub">원투 패배 {unrankedOneTwoLoss}회 제외</span>
+            )}
+          </div>
+
+          <div className="rank-dist-bar" aria-hidden="true">
+            {totalRanked > 0 ? (
+              RANK_META.map(({ rank, tone }) => {
+                const count = ranks[rank];
+                if (count === 0) return null;
+                const pct = (count / totalRanked) * 100;
+                return (
+                  <span
+                    key={rank}
+                    className={`rank-dist-bar__seg ${tone}`}
+                    style={{ inlineSize: `${pct}%` }}
+                  />
+                );
+              })
+            ) : (
+              <span className="rank-dist-bar__empty" />
+            )}
+          </div>
+
+          <div className="rank-dist-grid">
+            {RANK_META.map(({ rank, label, tone }) => {
+              const count = ranks[rank];
+              const pctText =
+                totalRanked > 0 ? `${Math.round((count / totalRanked) * 100)}%` : '-';
+              return (
+                <div
+                  key={rank}
+                  className={`rank-dist-item ${tone}`}
+                  data-testid={`stat-rank-${rank}`}
+                >
+                  <span className="rank-dist-item__label">{label}</span>
+                  <strong className="rank-dist-item__pct">{pctText}</strong>
+                  <span className="rank-dist-item__cnt">{count}회</span>
+                </div>
+              );
+            })}
+          </div>
         </div>
 
         <div className="stat-box">

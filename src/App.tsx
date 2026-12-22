@@ -18,7 +18,7 @@ import {
   saveGameState,
   savePreferences,
 } from './utils/storage';
-import type { AiDelayOption } from './utils/storage';
+import type { AiDelayOption, CardTheme } from './utils/storage';
 
 export function App() {
   const [prefs, setPrefs] = useState(() => loadPreferences());
@@ -102,6 +102,10 @@ export function App() {
     setPrefs((prev) => ({ ...prev, aiDelayMs: ms }));
   };
 
+  const handleChangeCardTheme = (theme: CardTheme) => {
+    setPrefs((prev) => ({ ...prev, cardTheme: theme }));
+  };
+
   const handleToggleTrickPoints = () => {
     setPrefs((prev) => ({ ...prev, showTrickPoints: !prev.showTrickPoints }));
   };
@@ -157,6 +161,7 @@ export function App() {
           onChangeDifficulty={handleChangeDifficulty}
           onApplyPreset={handleApplyPreset}
           onChangeAiDelay={handleChangeAiDelay}
+          onChangeCardTheme={handleChangeCardTheme}
           onToggleTrickPoints={handleToggleTrickPoints}
           onToggleSound={handleToggleSound}
           onStartNewMatch={handleStartNewMatch}
@@ -180,6 +185,7 @@ export function App() {
         open={settingsOpen}
         prefs={prefs}
         onChangeAiDelay={handleChangeAiDelay}
+        onChangeCardTheme={handleChangeCardTheme}
         onToggleTrickPoints={handleToggleTrickPoints}
         onToggleSound={handleToggleSound}
         onClose={() => setSettingsOpen(false)}

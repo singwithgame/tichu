@@ -1,10 +1,11 @@
-import { AI_DELAY_OPTIONS } from '../utils/storage';
-import type { AiDelayOption, UserPreferences } from '../utils/storage';
+import { AI_DELAY_OPTIONS, CARD_THEME_OPTIONS } from '../utils/storage';
+import type { AiDelayOption, CardTheme, UserPreferences } from '../utils/storage';
 import { ModalDialog } from './ModalDialog';
 
 interface SettingsFieldsProps {
   prefs: UserPreferences;
   onChangeAiDelay: (ms: AiDelayOption) => void;
+  onChangeCardTheme: (theme: CardTheme) => void;
   onToggleTrickPoints: () => void;
   onToggleSound: () => void;
 }
@@ -15,11 +16,35 @@ interface SettingsFieldsProps {
 export function SettingsFields({
   prefs,
   onChangeAiDelay,
+  onChangeCardTheme,
   onToggleTrickPoints,
   onToggleSound,
 }: SettingsFieldsProps) {
   return (
     <div className="settings-fields">
+      {/* 카드 일러스트 테마 선택 (기본: 모던 미니멀 / 추가: 클래식 일러스트) */}
+      <div className="setting-row setting-row--stack">
+        <div className="setting-row__info">
+          <span className="setting-row__label">카드 테마</span>
+          <span className="setting-row__desc">덱 일러스트와 카드 뒷면 디자인 선택</span>
+        </div>
+        <div className="seg-group seg-group--2" role="group" aria-label="카드 테마">
+          {CARD_THEME_OPTIONS.map((opt) => (
+            <button
+              key={opt.value}
+              type="button"
+              className={`seg-btn ${prefs.cardTheme === opt.value ? 'is-selected' : ''}`}
+              onClick={() => onChangeCardTheme(opt.value)}
+              aria-pressed={prefs.cardTheme === opt.value}
+              data-testid={`card-theme-${opt.value}`}
+            >
+              <span className="seg-btn__main">{opt.label}</span>
+              <span className="seg-btn__sub">{opt.desc}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+
       {/* AI 행동 대기 시간 */}
       <div className="setting-row setting-row--stack">
         <div className="setting-row__info">
@@ -93,6 +118,7 @@ export function SettingsModal({
   onClose,
   prefs,
   onChangeAiDelay,
+  onChangeCardTheme,
   onToggleTrickPoints,
   onToggleSound,
 }: SettingsModalProps) {
@@ -107,6 +133,7 @@ export function SettingsModal({
       <SettingsFields
         prefs={prefs}
         onChangeAiDelay={onChangeAiDelay}
+        onChangeCardTheme={onChangeCardTheme}
         onToggleTrickPoints={onToggleTrickPoints}
         onToggleSound={onToggleSound}
       />

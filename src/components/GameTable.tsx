@@ -49,6 +49,7 @@ import type {
   Seat,
 } from '../engine/types';
 import { soundEngine } from '../utils/sound';
+import { getCardAssetDir } from '../utils/storage';
 import type { UserPreferences } from '../utils/storage';
 import { CardView } from './CardView';
 import { ModalDialog } from './ModalDialog';
@@ -86,6 +87,7 @@ export function GameTable({
   onOpenStats,
 }: GameTableProps) {
   const base = import.meta.env.BASE_URL;
+  const cardDir = getCardAssetDir(prefs.cardTheme);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [sortDesc, setSortDesc] = useState(false);
   const [scoreHistoryOpen, setScoreHistoryOpen] = useState(false);
@@ -442,7 +444,7 @@ export function GameTable({
         {Array.from({ length: count }).map((_, idx) => (
           <span key={idx} className="edge-fan__card">
             <img
-              src={`${base}cards/card-back.webp`}
+              src={`${base}${cardDir}/card-back.webp`}
               alt=""
               className="edge-fan__img"
               draggable={false}
@@ -641,7 +643,7 @@ export function GameTable({
                       <span className="exchange-slot__label">{slot.label}</span>
                       {card ? (
                         <div className="exchange-slot__card">
-                          <CardView card={card} size="sm" />
+                          <CardView card={card} theme={prefs.cardTheme} size="sm" />
                         </div>
                       ) : (
                         <span className="exchange-slot__empty">{slot.hint}</span>
@@ -701,7 +703,7 @@ export function GameTable({
                       )}
                       <div className="trick-combo-display__cards">
                         {game.trick.currentCombo.cards.map((card) => (
-                          <CardView key={card.id} card={card} size="md" />
+                          <CardView key={card.id} card={card} theme={prefs.cardTheme} size="md" />
                         ))}
                       </div>
                     </div>
@@ -915,6 +917,7 @@ export function GameTable({
               <CardView
                 key={card.id}
                 card={card}
+                theme={prefs.cardTheme}
                 selected={isSelected}
                 size="lg"
                 badge={getExchangeBadge(card.id)}
@@ -941,15 +944,15 @@ export function GameTable({
             <div className="received-exchange__grid">
               <div className="received-item">
                 <span className="received-item__from">← 왼쪽 상대에게서</span>
-                <CardView card={game.myReceivedExchange.fromLeft} size="md" />
+                <CardView card={game.myReceivedExchange.fromLeft} theme={prefs.cardTheme} size="md" />
               </div>
               <div className="received-item is-partner">
                 <span className="received-item__from">↑ 파트너에게서</span>
-                <CardView card={game.myReceivedExchange.fromPartner} size="md" />
+                <CardView card={game.myReceivedExchange.fromPartner} theme={prefs.cardTheme} size="md" />
               </div>
               <div className="received-item">
                 <span className="received-item__from">→ 오른쪽 상대에게서</span>
-                <CardView card={game.myReceivedExchange.fromRight} size="md" />
+                <CardView card={game.myReceivedExchange.fromRight} theme={prefs.cardTheme} size="md" />
               </div>
             </div>
             <div className="dialog-footer">

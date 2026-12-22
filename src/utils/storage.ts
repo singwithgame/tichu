@@ -18,12 +18,31 @@ export const AI_DELAY_OPTIONS: ReadonlyArray<{ value: AiDelayOption; label: stri
   { value: 2800, label: '아주 느림', sec: '2.8초' },
 ] as const;
 
+/** 카드 덱 일러스트 테마 (기본: 모던 미니멀, 추가: 클래식 일러스트) */
+export type CardTheme = 'minimal' | 'classic';
+
+export const CARD_THEME_OPTIONS: ReadonlyArray<{
+  value: CardTheme;
+  label: string;
+  desc: string;
+}> = [
+  { value: 'minimal', label: '모던 미니멀', desc: '기본 테마' },
+  { value: 'classic', label: '클래식 일러스트', desc: '추가 테마' },
+] as const;
+
+/** 카드 테마별 정적 이미지 디렉터리 경로 반환 */
+export function getCardAssetDir(theme: CardTheme): string {
+  return theme === 'classic' ? 'cards' : 'cards-minimal';
+}
+
 export interface UserPreferences {
   soundEnabled: boolean;
   /** AI 행동 간 대기 시간(ms) */
   aiDelayMs: AiDelayOption;
   /** 진행 중 테이블 바닥 트릭 점수 표시 여부 */
   showTrickPoints: boolean;
+  /** 선택된 카드 덱 일러스트 테마 */
+  cardTheme: CardTheme;
   defaultDifficulties: SeatDifficulties;
 }
 
@@ -37,6 +56,7 @@ export const DEFAULT_PREFS: UserPreferences = {
   soundEnabled: true,
   aiDelayMs: 1300,
   showTrickPoints: false,
+  cardTheme: 'minimal',
   defaultDifficulties: { ...DEFAULT_DIFFICULTIES },
 };
 
@@ -46,6 +66,7 @@ export const EMPTY_STATS: LocalStats = {
   matchesLost: 0,
   highestScore: 0,
   roundsPlayed: 0,
+  finishRankCounts: { 1: 0, 2: 0, 3: 0, 4: 0 },
   oneTwosAchieved: 0,
   oneTwosConceded: 0,
   smallTichuAttempted: 0,
@@ -83,6 +104,13 @@ function normalizeAiDelay(val: unknown): AiDelayOption {
     return val;
   }
   return DEFAULT_PREFS.aiDelayMs;
+}
+
+function normalizeCardTheme(val: unknown): CardTheme {
+  if (val === 'minimal' || val === 'classic') {
+    return val;
+  }
+  return DEFAULT_PREFS.cardTheme;
 }
 
 /** 진행 중인 매치 상태 저장 */
@@ -129,6 +157,7 @@ export function loadPreferences(): UserPreferences {
       soundEnabled: parsed.soundEnabled ?? DEFAULT_PREFS.soundEnabled,
       aiDelayMs: normalizeAiDelay(parsed.aiDelayMs),
       showTrickPoints: parsed.showTrickPoints ?? DEFAULT_PREFS.showTrickPoints,
+      cardTheme: normalizeCardTheme(parsed.cardTheme),
       defaultDifficulties: {
         1: parsed.defaultDifficulties?.[1] ?? 'normal',
         2: parsed.defaultDifficulties?.[2] ?? 'normal',
@@ -151,12 +180,27 @@ export function savePreferences(prefs: UserPreferences): void {
 /** 로컬 전적 통계 불러오기 */
 export function loadStats(): LocalStats {
   const raw = safeGetItem(KEYS.STATS);
-  if (!raw) return { ...EMPTY_STATS };
+  if (!raw) {
+    return {
+      ...EMPTY_STATS,
+      finishRankCounts: { ...EMPTY_STATS.finishRankCounts },
+    };
+  }
   try {
     const parsed = JSON.parse(raw) as Partial<LocalStats>;
-    return { ...EMPTY_STATS, ...parsed };
+    return {
+      ...EMPTY_STATS,
+      ...parsed,
+      finishRankCounts: {
+        ...EMPTY_STATS.finishRankCounts,
+        ...(parsed.finishRankCounts ?? {}),
+      },
+    };
   } catch {
-    return { ...EMPTY_STATS };
+    return {
+      ...EMPTY_STATS,
+      finishRankCounts: { ...EMPTY_STATS.finishRankCounts },
+    };
   }
 }
 
@@ -167,7 +211,10 @@ export function saveStats(stats: LocalStats): void {
 
 /** 로컬 전적 초기화 */
 export function resetStats(): LocalStats {
-  const fresh = { ...EMPTY_STATS };
+  const fresh: LocalStats = {
+    ...EMPTY_STATS,
+    finishRankCounts: { ...EMPTY_STATS.finishRankCounts },
+  };
   saveStats(fresh);
   return fresh;
 }
@@ -177,7 +224,10 @@ export function recordMatchIntoStats(state: GameState): LocalStats {
   const current = loadStats();
   if (state.phase !== 'match_over' || !state.matchWinner) return current;
 
-  const next: LocalStats = { ...current };
+  const next: LocalStats = {
+    ...current,
+    finishRankCounts: { ...current.finishRankCounts },
+  };
   next.matchesPlayed += 1;
   if (state.matchWinner === 'our') {
     next.matchesWon += 1;
@@ -188,6 +238,13 @@ export function recordMatchIntoStats(state: GameState): LocalStats {
 
   for (const round of state.roundHistory) {
     next.roundsPlayed += 1;
+    // 나의 라운드별 완주 등수(1~4등) 집계 (상대 원투 패배로 미완주 시에는 집계 제외)
+    const myRankIdx = round.finishOrder?.indexOf(0) ?? -1;
+    if (myRankIdx === 0) next.finishRankCounts[1] += 1;
+    else if (myRankIdx === 1) next.finishRankCounts[2] += 1;
+    else if (myRankIdx === 2) next.finishRankCounts[3] += 1;
+    else if (myRankIdx === 3) next.finishRankCounts[4] += 1;
+
     if (round.oneTwoTeam === 'our') {
       next.oneTwosAchieved += 1;
     } else if (round.oneTwoTeam === 'opp') {

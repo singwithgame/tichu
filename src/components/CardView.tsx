@@ -1,8 +1,11 @@
 import { formatCardName, formatRank } from '../engine/deck';
 import type { Card, Suit } from '../engine/types';
+import { getCardAssetDir } from '../utils/storage';
+import type { CardTheme } from '../utils/storage';
 
 interface CardViewProps {
   card?: Card;
+  theme?: CardTheme;
   faceDown?: boolean;
   selected?: boolean;
   highlighted?: boolean;
@@ -14,12 +17,13 @@ interface CardViewProps {
 }
 
 /** 전체 56장 덱 모든 카드의 개별 일러스트 WebP 경로 반환 */
-function getCardArtSrc(card: Card): string {
+function getCardArtSrc(card: Card, theme: CardTheme): string {
   const base = import.meta.env.BASE_URL;
+  const dir = getCardAssetDir(theme);
   if (card.special !== null) {
-    return `${base}cards/${card.special}.webp`;
+    return `${base}${dir}/${card.special}.webp`;
   }
-  return `${base}cards/${card.suit}-${card.rank}.webp`;
+  return `${base}${dir}/${card.suit}-${card.rank}.webp`;
 }
 
 /** 4색 티츄 문양 유려한 아르누보 곡선 SVG 코너 아이콘 (옥·검·탑·별) */
@@ -95,6 +99,7 @@ function getSpecialShortLabel(special: NonNullable<Card['special']>): {
 
 export function CardView({
   card,
+  theme = 'minimal',
   faceDown = false,
   selected = false,
   highlighted = false,
@@ -104,6 +109,7 @@ export function CardView({
   badge,
 }: CardViewProps) {
   const base = import.meta.env.BASE_URL;
+  const assetDir = getCardAssetDir(theme);
 
   if (faceDown || !card) {
     return (
@@ -112,7 +118,7 @@ export function CardView({
         aria-label="카드 뒷면"
       >
         <img
-          src={`${base}cards/card-back.webp`}
+          src={`${base}${assetDir}/card-back.webp`}
           alt=""
           className="tichu-card__back-img"
           draggable={false}
@@ -121,7 +127,7 @@ export function CardView({
     );
   }
 
-  const artSrc = getCardArtSrc(card);
+  const artSrc = getCardArtSrc(card, theme);
   const isSpecial = card.special !== null;
   const suitClass = card.suit ? `tichu-card--${card.suit}` : `tichu-card--${card.special}`;
   const isPointCard =
