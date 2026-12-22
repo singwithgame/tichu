@@ -680,18 +680,6 @@ export function GameTable({
             game.phase === 'dragon_gift' ||
             game.phase === 'exchange_review') && (
             <div className="trick-stage">
-              {/* 트릭 정보 상단 바 */}
-              <div className="trick-meta">
-                <span className="trick-meta__log" data-testid="action-log">
-                  {game.lastActionText}
-                </span>
-                {prefs.showTrickPoints && game.trick.pile.length > 0 && (
-                  <span className="trick-meta__pts" data-testid="trick-points-badge">
-                    바닥 {game.trick.pile.length}장 ({trickPoints >= 0 ? `+${trickPoints}` : trickPoints}점)
-                  </span>
-                )}
-              </div>
-
               {/* 현재 테이블 최상단 조합 + 트릭 바로 위·아래·좌·우 방향 화살표 */}
               <div className="trick-cards-area">
                 {game.trick.currentCombo ? (
@@ -778,6 +766,18 @@ export function GameTable({
                   </div>
                 </div>
               )}
+
+              {/* 현재 진행 상황 안내 바 (내 카드 구역 바로 위에 고정 배치) */}
+              <div className="trick-meta" data-testid="trick-meta">
+                <span className="trick-meta__log" data-testid="action-log">
+                  {game.lastActionText}
+                </span>
+                {prefs.showTrickPoints && game.trick.pile.length > 0 && (
+                  <span className="trick-meta__pts" data-testid="trick-points-badge">
+                    바닥 {game.trick.pile.length}장 ({trickPoints >= 0 ? `+${trickPoints}` : trickPoints}점)
+                  </span>
+                )}
+              </div>
             </div>
           )}
         </section>

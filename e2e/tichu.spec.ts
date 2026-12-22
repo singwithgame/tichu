@@ -286,6 +286,14 @@ test.describe('솔로 티츄 E2E 실전 검증', () => {
     // 스마트 폭탄 끼어들기 바 및 우측 상대(1)를 가리키는 방향 포인터 확인!
     await expect(page.getByTestId('bomb-interrupt-bar')).toBeVisible();
     await expect(page.getByTestId('trick-owner-pointer')).toHaveAttribute('data-owner-seat', '1');
+
+    // 상황 안내 메시지(.trick-meta)가 파트너 구역 아래가 아니라 내 카드 구역 바로 위(트릭 카드 아래)에 위치하는지 확인
+    const comboBox = await page.getByTestId('table-combo').boundingBox();
+    const metaBox = await page.getByTestId('trick-meta').boundingBox();
+    const handBox = await page.getByTestId('player-hand').boundingBox();
+    expect(metaBox?.y ?? 0).toBeGreaterThan((comboBox?.y ?? 0) + (comboBox?.height ?? 0) - 4);
+    expect((metaBox?.y ?? 0) + (metaBox?.height ?? 0)).toBeLessThan(handBox?.y ?? 9999);
+
     await page.screenshot({ path: `${SCREENSHOT_DIR}/e2e-bomb-interrupt.png` });
 
     // 원클릭 폭탄 투하 → 포인터가 나(0)로 전환 & 전체 라운드 점수표에 우리 팀 폭탄 1회 기록 확인!
@@ -293,6 +301,7 @@ test.describe('솔로 티츄 E2E 실전 검증', () => {
     await expect(page.getByTestId('table-combo')).toContainText('7 포카드 폭탄!');
     await expect(page.getByTestId('trick-owner-pointer')).toHaveAttribute('data-owner-seat', '0');
     await expect(page.locator('[data-testid="player-hand"] .tichu-card')).toHaveCount(2);
+    await page.screenshot({ path: `${SCREENSHOT_DIR}/e2e-bomb-after-play.png` });
 
     await page.getByTestId('open-score-history-btn').click();
     await expect(page.locator('dialog[open]').getByTestId('round-history-table')).toContainText('💥1');

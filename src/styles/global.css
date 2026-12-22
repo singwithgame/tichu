@@ -1057,17 +1057,22 @@ button {
 }
 
 .trick-meta {
-  display: flex;
+  display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  inline-size: 100%;
+  max-inline-size: 100%;
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: rgba(11, 14, 20, 0.56);
+  border: 1px solid rgba(255, 255, 255, 0.07);
 }
 
 .trick-meta__log {
   font-size: 0.82rem;
-  color: var(--text-secondary);
+  font-weight: 500;
+  color: #cdd7e6;
   text-align: center;
 }
 
@@ -1075,8 +1080,8 @@ button {
   font-size: 0.74rem;
   font-weight: 700;
   color: var(--gold);
-  background: rgba(216, 178, 106, 0.12);
-  padding: 3px 8px;
+  background: rgba(216, 178, 106, 0.14);
+  padding: 2px 8px;
   border-radius: 999px;
 }
 
@@ -1087,6 +1092,7 @@ button {
   justify-content: center;
   inline-size: 100%;
   min-block-size: 0;
+  padding-block: 16px 22px;
 }
 
 .trick-combo-display {
@@ -1446,7 +1452,7 @@ button {
   .table-center {
     block-size: 100%;
     min-block-size: 240px;
-    padding: 46px 56px 18px;
+    padding: 46px 56px 12px;
   }
 
   /* PC / 가로: 카드 뒷면이 절반 정도(~36px) 테이블 안쪽으로 시원하게 보이도록 확대 */
