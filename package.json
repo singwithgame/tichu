@@ -9,7 +9,8 @@
     "preview": "vite preview --port 4173",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "benchmark": "esbuild scripts/benchmark_ai.ts --bundle --platform=node --format=esm --outfile=/tmp/tichu-benchmark.mjs && node /tmp/tichu-benchmark.mjs"
   },
   "dependencies": {
     "lucide-react": "^0.511.0",
