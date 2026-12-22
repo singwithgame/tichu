@@ -13,6 +13,7 @@ import {
   formatComboLabel,
   formatRank,
   getLeftSeat,
+  getOpponents,
   getPartner,
   getRightSeat,
   getTeam,
@@ -575,23 +576,12 @@ export function playCards(
     return finalizeRound(baseNextState);
   }
 
-  // 3명 완주 시 라운드 종료 (단, 마지막 카드가 용이면 공식 룰대로 용 트릭 양도 후 종료)
+  // 3명 완주 시 라운드 종료 (단, 마지막 카드가 용이면 남은 상대에게 자동 양도 또는 선택 후 종료)
   if (isThreeOut) {
     const isDragonLastPlay =
       combo.type === 'single' && combo.cards[0].special === 'dragon';
     if (isDragonLastPlay) {
-      return {
-        ...baseNextState,
-        phase: 'dragon_gift',
-        trick: createEmptyTrick(),
-        pendingDragonGift: {
-          winner: seat,
-          pile: updatedPile,
-          nextLeader: seat,
-          endsRoundAfterGift: true,
-        },
-        lastActionText: `${SEAT_NAMES_KO[seat]}이(가) 용으로 완주했습니다! 용 트릭을 양도할 상대를 선택하세요.`,
-      };
+      return handleDragonTrickWin(baseNextState, seat, updatedPile, seat, true);
     }
 
     const wonTricks = {
@@ -712,18 +702,7 @@ export function passTurn(state: GameState, seat: Seat): GameState {
     winningCombo.type === 'single' && winningCombo.cards[0].special === 'dragon';
 
   if (wonWithDragon) {
-    return {
-      ...state,
-      phase: 'dragon_gift',
-      trick: createEmptyTrick(),
-      pendingDragonGift: {
-        winner,
-        pile,
-        nextLeader,
-        endsRoundAfterGift: false,
-      },
-      lastActionText: `${SEAT_NAMES_KO[winner]}이(가) 용으로 트릭 승리! 트릭을 넘겨줄 상대를 선택하세요.`,
-    };
+    return handleDragonTrickWin(state, winner, pile, nextLeader, false);
   }
 
   // 일반 트릭 회수
@@ -738,6 +717,61 @@ export function passTurn(state: GameState, seat: Seat): GameState {
     trick: createEmptyTrick(),
     currentTurn: nextLeader,
     lastActionText: `${SEAT_NAMES_KO[winner]} 트릭 획득! → ${SEAT_NAMES_KO[nextLeader]} 선공`,
+  };
+}
+
+/**
+ * 용 트릭 승리 처리:
+ * - 상대 팀 2명이 모두 남아 있으면 양도 대상을 선택(dragon_gift)
+ * - 상대 팀 중 1명이 이미 완주해 1명만 남아 있으면 선택 창 없이 남은 상대에게 자동 양도
+ */
+function handleDragonTrickWin(
+  state: GameState,
+  winner: Seat,
+  pile: Card[],
+  nextLeader: Seat,
+  endsRoundAfterGift: boolean,
+): GameState {
+  const activeOpponents = getOpponents(winner).filter((opp) => state.hands[opp].length > 0);
+
+  if (activeOpponents.length === 1) {
+    const soleRecipient = activeOpponents[0];
+    const wonTricks = {
+      ...state.wonTricks,
+      [soleRecipient]: [...state.wonTricks[soleRecipient], ...pile],
+    };
+    const updated: GameState = {
+      ...state,
+      wonTricks,
+      trick: createEmptyTrick(),
+      pendingDragonGift: null,
+      lastActionText: `상대 팀 중 ${SEAT_NAMES_KO[soleRecipient]}만 남아 용 트릭을 자동 양도했습니다.`,
+    };
+
+    if (endsRoundAfterGift) {
+      return finalizeRound(updated);
+    }
+
+    return {
+      ...updated,
+      phase: 'playing',
+      currentTurn: nextLeader,
+    };
+  }
+
+  return {
+    ...state,
+    phase: 'dragon_gift',
+    trick: createEmptyTrick(),
+    pendingDragonGift: {
+      winner,
+      pile,
+      nextLeader,
+      endsRoundAfterGift,
+    },
+    lastActionText: endsRoundAfterGift
+      ? `${SEAT_NAMES_KO[winner]}이(가) 용으로 완주했습니다! 용 트릭을 양도할 상대를 선택하세요.`
+      : `${SEAT_NAMES_KO[winner]}이(가) 용으로 트릭 승리! 트릭을 넘겨줄 상대를 선택하세요.`,
   };
 }
 

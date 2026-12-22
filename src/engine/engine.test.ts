@@ -304,6 +304,32 @@ describe('티츄 게임 상태 머신 (교환, 소원, 개, 용 양도, 원투, 
     expect(sDragon.currentTurn).toBe(0);
   });
 
+  it('상대 팀 중 한 명이 이미 완주했을 때 용으로 트릭 승리하면 선택 없이 남은 상대에게 자동 양도된다', () => {
+    let s = setupPlayingState(19);
+    s = {
+      ...s,
+      currentTurn: 0,
+      finishOrder: [1], // 오른쪽 상대(1)는 이미 완주! 왼쪽 상대(3)만 남음
+      hands: {
+        0: [DRAGON, c('jade', 2)],
+        1: [],
+        2: [c('sword', 4), c('pagoda', 6)],
+        3: [c('jade', 7), c('star', 8)],
+      },
+    };
+
+    s = playCards(s, 0, [DRAGON.id]);
+    s = passTurn(s, 2);
+    s = passTurn(s, 3);
+
+    // 선택 모달(dragon_gift) 없이 즉시 playing 유지 & 남은 상대(3)에게 자동 양도!
+    expect(s.phase).toBe('playing');
+    expect(s.pendingDragonGift).toBeNull();
+    expect(s.wonTricks[3].some((card) => card.special === 'dragon')).toBe(true);
+    expect(s.wonTricks[1].some((card) => card.special === 'dragon')).toBe(false);
+    expect(s.currentTurn).toBe(0);
+  });
+
   it('원투 승리(200:0) 및 스몰/라지 티츄 보너스·페널티 정산', () => {
     let s = setupPlayingState(10);
     s = declareSmallTichu(s, 0);

@@ -15,7 +15,7 @@ export default defineConfig({
       includeAssets: [],
       manifest: {
         name: 'Tichu Training',
-        short_name: 'Tichu Training',
+        short_name: 'Tichu',
         description: '혼자서 오프라인으로 실전 감각을 키우는 티츄 트레이닝 앱',
         lang: 'ko',
         theme_color: '#0e1116',

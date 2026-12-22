@@ -105,11 +105,26 @@ test.describe('솔로 티츄 E2E 실전 검증', () => {
     await expect(page.getByTestId('seat-panel-3')).toContainText('어려움·수비');
     await expect(page.getByTestId('seat-panel-1')).toContainText(/어려움·(공격|균형|수비)/);
 
-    // 라지 티츄 패스 → 14장 배분 및 교환 단계
+    // 라지 티츄 확인 모달 열림/취소 동작 검증 → 패스 → 14장 배분 및 교환 단계
+    await page.getByTestId('grand-tichu-yes').click();
+    await expect(page.getByRole('heading', { name: '라지 티츄 선언 확인' })).toBeVisible();
+    await page.getByTestId('tichu-cancel-btn').click();
+    await expect(page.getByTestId('grand-tichu-panel')).toBeVisible();
+
     await page.getByTestId('grand-tichu-no').click();
     await expect(page.getByTestId('exchange-panel')).toBeVisible();
     await expect(page.locator('[data-testid="player-hand"] .tichu-card')).toHaveCount(14);
     await assertAllImagesLoaded(page);
+
+    // 카드 클릭 후 마우스가 올라가 있어도 확실히 위로 올라오는지(translateY -14px) 검증!
+    const firstHandCard = page.locator('[data-testid="player-hand"] .tichu-card').nth(0);
+    const beforeBox = await firstHandCard.boundingBox();
+    await firstHandCard.click();
+    await page.waitForTimeout(220);
+    const afterBox = await firstHandCard.boundingBox();
+    expect((beforeBox?.y ?? 0) - (afterBox?.y ?? 0)).toBeGreaterThanOrEqual(10);
+    await firstHandCard.click();
+    await page.waitForTimeout(120);
     await page.screenshot({ path: `${SCREENSHOT_DIR}/e2e-exchange-desktop.png` });
 
     // 카드 3장 선택 후 교환 완료
@@ -401,8 +416,9 @@ test.describe('솔로 티츄 E2E 실전 검증', () => {
     await page.goto('/');
     await page.getByRole('button', { name: '이어하기' }).click();
 
-    // 스마트 폭탄 끼어들기 바 및 우측 상대(1)를 가리키는 방향 포인터 확인!
+    // 스마트 폭탄 끼어들기 바, 우측 상대(1) 티츄 강조 스타일 및 방향 포인터 확인!
     await expect(page.getByTestId('bomb-interrupt-bar')).toBeVisible();
+    await expect(page.getByTestId('seat-panel-1')).toHaveClass(/is-tichu-small/);
     await expect(page.getByTestId('trick-owner-pointer')).toHaveAttribute('data-owner-seat', '1');
 
     // 상황 안내 메시지(.trick-meta)가 파트너 구역 아래가 아니라 내 카드 구역 바로 위(트릭 카드 아래)에 위치하는지 확인

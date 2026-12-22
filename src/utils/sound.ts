@@ -79,18 +79,25 @@ class SoundEngine {
     this.playTone(554.37, 0.18, 'sine', 0.055, 0.07);
   }
 
-  /** 스몰/라지 티츄 선언 시 밝은 알림 화음 */
-  public playTichuCall(): void {
-    this.playTone(523.25, 0.14, 'triangle', 0.07, 0);
-    this.playTone(659.25, 0.14, 'triangle', 0.07, 0.08);
-    this.playTone(783.99, 0.24, 'triangle', 0.08, 0.16);
+  /** 내 차례가 되었을 때 또렷하고 산뜻한 2음 알림 벨 */
+  public playMyTurn(): void {
+    this.playTone(659.25, 0.11, 'sine', 0.065, 0);
+    this.playTone(880, 0.18, 'triangle', 0.07, 0.085);
   }
 
-  /** 폭탄 투하 시 묵직하고 인상적인 임팩트 사운드 */
+  /** 스몰/라지 티츄 선언 시 밝은 알림 화음 */
+  public playTichuCall(): void {
+    this.playTone(523.25, 0.14, 'triangle', 0.075, 0);
+    this.playTone(659.25, 0.14, 'triangle', 0.075, 0.08);
+    this.playTone(783.99, 0.26, 'triangle', 0.085, 0.16);
+  }
+
+  /** 폭탄 투하 시 묵직한 저음 폭발 + 금속성 임팩트 사운드 */
   public playBomb(): void {
-    this.playTone(135, 0.32, 'sawtooth', 0.09, 0, 42);
-    this.playTone(260, 0.22, 'triangle', 0.07, 0.02, 85);
-    this.playTone(520, 0.18, 'sine', 0.05, 0.06, 220);
+    this.playTone(110, 0.42, 'sawtooth', 0.13, 0, 34);
+    this.playTone(190, 0.3, 'square', 0.075, 0.015, 58);
+    this.playTone(340, 0.24, 'triangle', 0.085, 0.03, 95);
+    this.playTone(680, 0.2, 'sine', 0.055, 0.07, 210);
   }
 
   /** 라운드 / 매치 승리 시 따뜻한 팡파르 */

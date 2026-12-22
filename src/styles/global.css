@@ -302,11 +302,12 @@ button {
 
 .start-title {
   margin: 0;
-  font-size: clamp(1.2rem, 4vw, 1.5rem);
-  font-weight: 800;
-  letter-spacing: 0.08em;
+  font-size: clamp(1.32rem, 4.4vw, 1.65rem);
+  font-weight: 900;
+  letter-spacing: 0.01em;
   color: var(--gold-bright);
-  line-height: 1.1;
+  line-height: 1.08;
+  text-shadow: 0 2px 12px rgba(216, 178, 106, 0.2);
 }
 
 .start-subtitle {
@@ -880,6 +881,27 @@ button {
   box-shadow: 0 0 0 1px rgba(216, 178, 106, 0.4), 0 0 18px rgba(216, 178, 106, 0.16);
 }
 
+/* 스몰 / 라지 티츄 선언자 좌석 카드 색상 강조 */
+.seat-panel.is-tichu-small {
+  background: linear-gradient(145deg, rgba(84, 62, 22, 0.72), rgba(28, 24, 16, 0.9));
+  border-color: rgba(242, 211, 148, 0.75);
+  box-shadow: 0 0 0 1px rgba(242, 211, 148, 0.28), 0 0 18px rgba(216, 178, 106, 0.24);
+}
+
+.seat-panel.is-tichu-grand {
+  background: linear-gradient(145deg, rgba(102, 24, 38, 0.78), rgba(34, 14, 20, 0.92));
+  border-color: rgba(255, 118, 132, 0.85);
+  box-shadow: 0 0 0 1px rgba(255, 118, 132, 0.35), 0 0 20px rgba(217, 76, 87, 0.3);
+}
+
+.seat-panel.is-active-turn.is-tichu-small {
+  box-shadow: 0 0 0 2px rgba(242, 211, 148, 0.65), 0 0 24px rgba(216, 178, 106, 0.38);
+}
+
+.seat-panel.is-active-turn.is-tichu-grand {
+  box-shadow: 0 0 0 2px rgba(255, 138, 148, 0.75), 0 0 24px rgba(217, 76, 87, 0.45);
+}
+
 .seat-panel__top {
   display: flex;
   align-items: center;
@@ -986,6 +1008,17 @@ button {
   border: 1px solid rgba(216, 178, 106, 0.55);
   background: #121722;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.55);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.edge-fan.is-tichu-small .edge-fan__card {
+  border-color: #f2d394;
+  box-shadow: 0 0 10px rgba(242, 211, 148, 0.45);
+}
+
+.edge-fan.is-tichu-grand .edge-fan__card {
+  border-color: #ff7a88;
+  box-shadow: 0 0 10px rgba(255, 102, 118, 0.55);
 }
 
 .edge-fan__img {
@@ -1420,6 +1453,19 @@ button {
   box-shadow: inset 0 2px 0 rgba(216, 178, 106, 0.35);
 }
 
+/* 내가 스몰 / 라지 티츄 선언 시 하단 패 영역 색상 강조 */
+.player-dock.is-tichu-small {
+  background: linear-gradient(180deg, rgba(64, 48, 18, 0.48) 0%, rgba(11, 14, 20, 0.94) 100%);
+  border-block-start-color: rgba(242, 211, 148, 0.8);
+  box-shadow: inset 0 2px 0 rgba(242, 211, 148, 0.45);
+}
+
+.player-dock.is-tichu-grand {
+  background: linear-gradient(180deg, rgba(84, 20, 32, 0.52) 0%, rgba(11, 14, 20, 0.95) 100%);
+  border-block-start-color: rgba(255, 118, 132, 0.85);
+  box-shadow: inset 0 2px 0 rgba(255, 118, 132, 0.5);
+}
+
 .player-meta-bar {
   display: flex;
   flex-wrap: wrap;
@@ -1494,7 +1540,7 @@ button {
   border-radius: 10px;
 }
 
-/* 손패 배치 — 모바일 세로 기본: 최대 7열 2줄 그리드 (겹침 0%, 오터치 0%) */
+/* 손패 배치 — 모바일 세로 기본: 최대 7열 2줄 그리드 (선택 시 위로 올라오는 여유 공간 확보) */
 .hand-cards {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
@@ -1502,7 +1548,7 @@ button {
   inline-size: 100%;
   max-inline-size: 560px;
   margin-inline: auto;
-  padding-block-start: 6px;
+  padding-block-start: 16px;
 }
 
 .hand-cards.is-single-row {
@@ -1630,7 +1676,8 @@ button {
   box-shadow: var(--shadow-card);
   user-select: none;
   overflow: clip;
-  transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
+  will-change: transform;
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.16s ease, border-color 0.16s ease;
 }
 
 .tichu-card--sm {
@@ -1685,15 +1732,18 @@ button {
   border-color: #aebdce;
 }
 
-.tichu-card.is-interactive:hover:not(:disabled) {
-  transform: translateY(-4px);
+/* 마우스 호버는 선택되지 않은 카드에만 적용해 선택 시 위로 올라오는 모션을 절대 덮어쓰지 않도록 분리 */
+@media (hover: hover) {
+  .tichu-card.is-interactive:hover:not(:disabled):not(.is-selected) {
+    transform: translateY(-5px);
+  }
 }
 
 .tichu-card.is-selected {
-  transform: translateY(-10px);
+  transform: translateY(-14px);
   border-color: var(--gold-bright);
-  box-shadow: 0 0 0 2px var(--gold), 0 10px 20px rgba(0, 0, 0, 0.55);
-  z-index: 2;
+  box-shadow: 0 0 0 2px var(--gold), 0 12px 22px rgba(0, 0, 0, 0.58);
+  z-index: 3;
 }
 
 .tichu-card.is-disabled {

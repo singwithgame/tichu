@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDownUp,
   BarChart3,
@@ -98,6 +98,8 @@ export function GameTable({
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [sortDesc, setSortDesc] = useState(false);
   const [scoreHistoryOpen, setScoreHistoryOpen] = useState(false);
+  const [pendingTichuConfirm, setPendingTichuConfirm] = useState<'small' | 'grand' | null>(null);
+  const prevMyTurnRef = useRef(false);
 
   // 교환 슬롯 상태 (좌측 상대 / 파트너 / 우측 상대)
   const [exchangeSlots, setExchangeSlots] = useState<Record<ExchangeSlotKey, Card | null>>({
@@ -135,7 +137,18 @@ export function GameTable({
       setSelectedIds([]);
       setDismissedBombKey('');
     }
+    setPendingTichuConfirm(null);
   }, [game.phase, game.roundNumber]);
+
+  // 내 차례가 되었을 때 또렷한 알림 효과음 재생 (차례가 새로 돌아올 때 1회만 재생)
+  const isNowMyTurn =
+    game.phase === 'playing' && game.currentTurn === 0 && game.hands[0].length > 0;
+  useEffect(() => {
+    if (!prevMyTurnRef.current && isNowMyTurn) {
+      soundEngine.playMyTurn();
+    }
+    prevMyTurnRef.current = isNowMyTurn;
+  }, [isNowMyTurn]);
 
   // 현재 내가 낼 수 있는 폭탄 목록 (스마트 폭탄 끼어들기용)
   const playableUserBombs = useMemo<Combination[]>(() => {
@@ -440,10 +453,13 @@ export function GameTable({
   const renderEdgeFan = (seat: 1 | 2 | 3, edge: 'top' | 'left' | 'right') => {
     const count = game.hands[seat].length;
     if (count === 0) return null;
+    const tichu = game.tichuCalls[seat];
+    const tichuClass =
+      tichu === 'grand' ? 'is-tichu-grand' : tichu === 'small' ? 'is-tichu-small' : '';
 
     return (
       <div
-        className={`edge-fan edge-fan--${edge}`}
+        className={`edge-fan edge-fan--${edge} ${tichuClass}`}
         data-testid={`edge-fan-${seat}`}
         data-card-count={count}
         aria-hidden="true"
@@ -476,12 +492,14 @@ export function GameTable({
       game.phase === 'playing' && game.trick.lastPlayer === seat && game.trick.currentCombo !== null;
 
     const playStyle = game.playStyles?.[seat] ?? 'balanced';
+    const tichuClass =
+      tichu === 'grand' ? 'is-tichu-grand' : tichu === 'small' ? 'is-tichu-small' : '';
 
     return (
       <div
         className={`seat-panel ${positionClass} ${isTurn ? 'is-active-turn' : ''} ${
           seat === 2 ? 'is-partner' : 'is-opponent'
-        }`}
+        } ${tichuClass}`}
         data-testid={`seat-panel-${seat}`}
       >
         <div className="seat-panel__top">
@@ -602,7 +620,7 @@ export function GameTable({
                 <button
                   type="button"
                   className="btn btn--gold"
-                  onClick={() => handleGrandTichuDecision(true)}
+                  onClick={() => setPendingTichuConfirm('grand')}
                   data-testid="grand-tichu-yes"
                 >
                   <Sparkles size={16} />
@@ -669,7 +687,7 @@ export function GameTable({
                   <button
                     type="button"
                     className="btn btn--gold-outline"
-                    onClick={handleDeclareSmallTichu}
+                    onClick={() => setPendingTichuConfirm('small')}
                   >
                     스몰 티츄 (+100)
                   </button>
@@ -797,7 +815,15 @@ export function GameTable({
       </main>
 
       {/* 하단 플레이어 조작 바 & 14장 손패 */}
-      <footer className={`player-dock ${myTurn ? 'is-my-turn' : ''}`}>
+      <footer
+        className={`player-dock ${myTurn ? 'is-my-turn' : ''} ${
+          game.tichuCalls[0] === 'grand'
+            ? 'is-tichu-grand'
+            : game.tichuCalls[0] === 'small'
+              ? 'is-tichu-small'
+              : ''
+        }`}
+      >
         {/* 상단 슬림 상태 바: 내 장수 · 정렬 · 실시간 족보 피드백 */}
         <div className="player-meta-bar">
           <div className="player-controls__left">
@@ -864,7 +890,7 @@ export function GameTable({
               <button
                 type="button"
                 className="btn btn--gold-outline btn--play-side"
-                onClick={handleDeclareSmallTichu}
+                onClick={() => setPendingTichuConfirm('small')}
                 data-testid="small-tichu-btn"
               >
                 스몰 티츄
@@ -971,7 +997,7 @@ export function GameTable({
                 <button
                   type="button"
                   className="btn btn--gold-outline"
-                  onClick={handleDeclareSmallTichu}
+                  onClick={() => setPendingTichuConfirm('small')}
                 >
                   스몰 티츄 선언 (+100)
                 </button>
@@ -1214,6 +1240,47 @@ export function GameTable({
         game={game}
         onClose={() => setScoreHistoryOpen(false)}
       />
+
+      {/* 모달 6: 스몰 / 라지 티츄 선언 확인 (오터치 방지) */}
+      <ModalDialog
+        open={pendingTichuConfirm !== null}
+        title={pendingTichuConfirm === 'grand' ? '라지 티츄 선언 확인' : '스몰 티츄 선언 확인'}
+        dismissible
+        onClose={() => setPendingTichuConfirm(null)}
+        maxWidth="sm"
+      >
+        <p className="modal-lead">
+          {pendingTichuConfirm === 'grand'
+            ? '정말 라지 티츄를 선언하시겠습니까? 1등 완주 시 +200점, 실패 시 -200점이 적용됩니다.'
+            : '정말 스몰 티츄를 선언하시겠습니까? 1등 완주 시 +100점, 실패 시 -100점이 적용됩니다.'}
+        </p>
+        <div className="dialog-footer">
+          <button
+            type="button"
+            className="btn btn--secondary btn--sm"
+            onClick={() => setPendingTichuConfirm(null)}
+            data-testid="tichu-cancel-btn"
+          >
+            취소
+          </button>
+          <button
+            type="button"
+            className="btn btn--gold btn--sm"
+            onClick={() => {
+              const kind = pendingTichuConfirm;
+              setPendingTichuConfirm(null);
+              if (kind === 'grand') {
+                handleGrandTichuDecision(true);
+              } else if (kind === 'small') {
+                handleDeclareSmallTichu();
+              }
+            }}
+            data-testid="tichu-confirm-btn"
+          >
+            선언 확정
+          </button>
+        </div>
+      </ModalDialog>
     </div>
   );
 }
