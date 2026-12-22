@@ -14,8 +14,8 @@ export default defineConfig({
       // workbox.globPatterns가 dist 내 모든 코드·아이콘·57장 카드 WebP를 중복 없이 자동 프리캐싱합니다.
       includeAssets: [],
       manifest: {
-        name: 'SOLO TICHU',
-        short_name: 'SOLO TICHU',
+        name: 'TICHU',
+        short_name: 'TICHU',
         description: '혼자서 오프라인으로 즐기는 티츄 게임',
         lang: 'ko',
         theme_color: '#0e1116',

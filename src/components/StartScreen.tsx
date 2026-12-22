@@ -91,7 +91,7 @@ export function StartScreen({
               />
             </div>
             <div>
-              <h1 className="start-title">SOLO TICHU</h1>
+              <h1 className="start-title">TICHU</h1>
               <span className="start-subtitle">1000점 매치</span>
             </div>
           </div>

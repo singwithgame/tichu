@@ -105,10 +105,10 @@ export function RoundScoreTable({ game, showLiveRound = false }: RoundScoreTable
         <thead>
           <tr>
             <th className="rscore-th-round">R</th>
-            <th className="rscore-th-info rscore-th-info--our">추가정보</th>
+            <th className="rscore-th-info rscore-th-info--our" aria-label="우리 팀 추가 정보" />
             <th className="rscore-th-score is-our">우리 팀</th>
             <th className="rscore-th-score is-opp">상대 팀</th>
-            <th className="rscore-th-info rscore-th-info--opp">추가정보</th>
+            <th className="rscore-th-info rscore-th-info--opp" aria-label="상대 팀 추가 정보" />
           </tr>
         </thead>
         <tbody>

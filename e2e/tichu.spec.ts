@@ -39,7 +39,7 @@ test.describe('솔로 티츄 E2E 실전 검증', () => {
     await page.goto('/');
 
     // 시작 화면: 불필요한 문구 없음, 설치 안내 및 전적 모달, 방 설정 확인
-    await expect(page.getByRole('heading', { name: 'SOLO TICHU' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'TICHU', exact: true })).toBeVisible();
     await expect(page.locator('body')).not.toContainText('광고 없이');
     await expect(page.locator('body')).not.toContainText('100% 공식 룰');
     await assertAllImagesLoaded(page);
