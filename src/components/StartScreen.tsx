@@ -1,4 +1,14 @@
-import { BarChart3, Download, Play, RotateCcw, Shuffle, Sparkles } from 'lucide-react';
+import {
+  BarChart3,
+  BookOpen,
+  ChevronDown,
+  Download,
+  Play,
+  RotateCcw,
+  Shuffle,
+  SlidersHorizontal,
+  Sparkles,
+} from 'lucide-react';
 import type {
   Difficulty,
   GameState,
@@ -6,9 +16,11 @@ import type {
   SeatDifficulties,
   SeatPlayStyleSettings,
 } from '../engine/types';
-import { getCardAssetDir } from '../utils/storage';
+import { AI_DELAY_OPTIONS, CARD_THEME_OPTIONS, getCardAssetDir } from '../utils/storage';
 import type { AiDelayOption, CardTheme, UserPreferences } from '../utils/storage';
 import { SettingsFields } from './SettingsControls';
+
+const GUIDE_URL = 'https://singwithgame.github.io/docs/tichu/tichu_guide';
 
 interface StartScreenProps {
   prefs: UserPreferences;
@@ -96,6 +108,10 @@ export function StartScreen({
   const allStylesRandom =
     playStyles[1] === 'random' && playStyles[2] === 'random' && playStyles[3] === 'random';
   const hasActiveSavedMatch = savedGame !== null && savedGame.phase !== 'match_over';
+  const currentThemeLabel =
+    CARD_THEME_OPTIONS.find((o) => o.value === prefs.cardTheme)?.label ?? '모던 미니멀';
+  const currentDelayLabel =
+    AI_DELAY_OPTIONS.find((o) => o.value === prefs.aiDelayMs)?.sec ?? '1.3초';
 
   return (
     <main className="start-screen">
@@ -136,6 +152,16 @@ export function StartScreen({
               <BarChart3 size={16} />
               <span>전적</span>
             </button>
+            <a
+              href={GUIDE_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="icon-btn icon-btn--text"
+              data-testid="open-guide-link"
+            >
+              <BookOpen size={16} />
+              <span>가이드</span>
+            </a>
           </div>
         </header>
 
@@ -264,19 +290,30 @@ export function StartScreen({
           </div>
         </section>
 
-        {/* 방 만들기 게임 설정 (게임 중 설정과 동일한 항목) */}
-        <section className="difficulty-panel" aria-label="게임 설정">
-          <div className="panel-heading">
-            <h2>게임 설정</h2>
+        {/* 방 만들기 게임 설정 (기본 접힘 · 클릭 시 펼침) */}
+        <details className="difficulty-panel settings-accordion" data-testid="start-settings-accordion">
+          <summary className="settings-accordion__summary" data-testid="start-settings-toggle">
+            <span className="settings-accordion__left">
+              <SlidersHorizontal size={15} className="settings-accordion__icon" />
+              <span className="settings-accordion__title">게임 설정</span>
+            </span>
+            <span className="settings-accordion__right">
+              <span className="settings-accordion__preview">
+                {currentThemeLabel} · {currentDelayLabel}
+              </span>
+              <ChevronDown size={16} className="settings-accordion__chevron" aria-hidden="true" />
+            </span>
+          </summary>
+          <div className="settings-accordion__body">
+            <SettingsFields
+              prefs={prefs}
+              onChangeAiDelay={onChangeAiDelay}
+              onChangeCardTheme={onChangeCardTheme}
+              onToggleTrickPoints={onToggleTrickPoints}
+              onToggleSound={onToggleSound}
+            />
           </div>
-          <SettingsFields
-            prefs={prefs}
-            onChangeAiDelay={onChangeAiDelay}
-            onChangeCardTheme={onChangeCardTheme}
-            onToggleTrickPoints={onToggleTrickPoints}
-            onToggleSound={onToggleSound}
-          />
-        </section>
+        </details>
 
         {/* 시작 CTA */}
         <div className="start-cta-wrap">

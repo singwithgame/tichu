@@ -44,13 +44,27 @@ test.describe('솔로 티츄 E2E 실전 검증', () => {
     await expect(page.locator('body')).not.toContainText('100% 공식 룰');
     await assertAllImagesLoaded(page);
 
+    // 가이드 링크 확인 (새 탭으로 공식 티츄 가이드 연결)
+    const guideLink = page.getByTestId('open-guide-link');
+    await expect(guideLink).toBeVisible();
+    await expect(guideLink).toHaveAttribute(
+      'href',
+      'https://singwithgame.github.io/docs/tichu/tichu_guide',
+    );
+    await expect(guideLink).toHaveAttribute('target', '_blank');
+
     // 앱 설치 안내 모달 열기/닫기
     await page.getByTestId('open-install-btn').click();
     await expect(page.getByRole('heading', { name: '앱 설치 안내' })).toBeVisible();
     await page.getByRole('button', { name: '닫기' }).first().click();
 
-    // 방 만들기 설정: 기본 테마가 모던 미니멀인지 확인하고, AI 대기 시간(빠름 0.7초) 및 트릭 점수 표시 조정
+    // 게임 설정 아코디언이 기본으로 접혀 있는지 확인 → 펼쳐서 설정 조정 → 다시 접은 상태 스크린샷
     const startScope = page.locator('.start-screen');
+    const settingsAccordion = startScope.getByTestId('start-settings-accordion');
+    await expect(settingsAccordion).not.toHaveAttribute('open', '');
+    await startScope.getByTestId('start-settings-toggle').click();
+    await expect(settingsAccordion).toHaveAttribute('open', '');
+
     await expect(startScope.getByTestId('card-theme-minimal')).toHaveAttribute(
       'aria-pressed',
       'true',
@@ -62,6 +76,9 @@ test.describe('솔로 티츄 E2E 실전 검증', () => {
       'aria-checked',
       'true',
     );
+    // 다시 접어 깔끔한 시작 화면 상태 확인
+    await startScope.getByTestId('start-settings-toggle').click();
+    await expect(settingsAccordion).not.toHaveAttribute('open', '');
 
     // 도전 모드 프리셋 선택 (파트너 입문 + 상대 어려움) + 성향 설정 (파트너 공격, 왼쪽 상대 수비, 오른쪽 상대 랜덤)
     await page.getByRole('button', { name: /도전 모드/ }).click();
@@ -184,6 +201,7 @@ test.describe('솔로 티츄 E2E 실전 검증', () => {
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/');
+    await page.screenshot({ path: `${SCREENSHOT_DIR}/e2e-start-mobile.png` });
 
     await page.getByTestId('start-new-match-btn').click();
     await page.getByTestId('grand-tichu-no').click();
