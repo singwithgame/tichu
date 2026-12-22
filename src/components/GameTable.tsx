@@ -1063,7 +1063,7 @@ export function GameTable({
               : '매치 종료'
             : `${game.roundNumber}라운드 정산`
         }
-        maxWidth="md"
+        maxWidth="lg"
       >
         {game.lastRoundBreakdown && (
           <div className="summary-modal" data-testid="round-summary-modal">

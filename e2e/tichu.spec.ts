@@ -200,8 +200,8 @@ test.describe('솔로 티츄 E2E 실전 검증', () => {
       version: 1,
       matchId: 'e2e-bomb-test',
       difficulties: { 1: 'normal', 2: 'normal', 3: 'normal' },
-      roundNumber: 1,
-      scores: { our: 100, opp: 100 },
+      roundNumber: 8,
+      scores: { our: 765, opp: 435 },
       phase: 'playing',
       pendingSixCards: { 0: [], 1: [], 2: [], 3: [] },
       hands: {
@@ -271,7 +271,80 @@ test.describe('솔로 티츄 E2E 실전 검증', () => {
       playedCardsPublic: [{ id: 'star-14', suit: 'star', rank: 14, special: null }],
       lastActionText: '오른쪽 상대: A 싱글',
       lastRoundBreakdown: null,
-      roundHistory: [],
+      roundHistory: [
+        {
+          roundNumber: 1,
+          oneTwoTeam: 'our',
+          cardPoints: { our: 200, opp: 0 },
+          tichuAdjustments: [
+            { seat: 2, team: 'our', call: 'small', success: true, delta: 100 },
+          ],
+          bombsUsed: { our: 1, opp: 0 },
+          roundTotal: { our: 300, opp: 0 },
+          cumulativeScores: { our: 300, opp: 0 },
+        },
+        {
+          roundNumber: 2,
+          oneTwoTeam: null,
+          cardPoints: { our: 35, opp: 65 },
+          tichuAdjustments: [
+            { seat: 1, team: 'opp', call: 'grand', success: true, delta: 200 },
+          ],
+          bombsUsed: { our: 0, opp: 1 },
+          roundTotal: { our: 35, opp: 265 },
+          cumulativeScores: { our: 335, opp: 265 },
+        },
+        {
+          roundNumber: 3,
+          oneTwoTeam: null,
+          cardPoints: { our: 80, opp: 20 },
+          tichuAdjustments: [
+            { seat: 0, team: 'our', call: 'small', success: true, delta: 100 },
+            { seat: 3, team: 'opp', call: 'small', success: false, delta: -100 },
+          ],
+          bombsUsed: { our: 0, opp: 0 },
+          roundTotal: { our: 180, opp: -80 },
+          cumulativeScores: { our: 515, opp: 185 },
+        },
+        {
+          roundNumber: 4,
+          oneTwoTeam: 'opp',
+          cardPoints: { our: 0, opp: 200 },
+          tichuAdjustments: [],
+          bombsUsed: { our: 0, opp: 1 },
+          roundTotal: { our: 0, opp: 200 },
+          cumulativeScores: { our: 515, opp: 385 },
+        },
+        {
+          roundNumber: 5,
+          oneTwoTeam: null,
+          cardPoints: { our: 60, opp: 40 },
+          tichuAdjustments: [],
+          bombsUsed: { our: 0, opp: 0 },
+          roundTotal: { our: 60, opp: 40 },
+          cumulativeScores: { our: 575, opp: 425 },
+        },
+        {
+          roundNumber: 6,
+          oneTwoTeam: null,
+          cardPoints: { our: 95, opp: 5 },
+          tichuAdjustments: [
+            { seat: 0, team: 'our', call: 'small', success: true, delta: 100 },
+          ],
+          bombsUsed: { our: 1, opp: 0 },
+          roundTotal: { our: 195, opp: 5 },
+          cumulativeScores: { our: 770, opp: 430 },
+        },
+        {
+          roundNumber: 7,
+          oneTwoTeam: null,
+          cardPoints: { our: -5, opp: 5 },
+          tichuAdjustments: [],
+          bombsUsed: { our: 0, opp: 0 },
+          roundTotal: { our: -5, opp: 5 },
+          cumulativeScores: { our: 765, opp: 435 },
+        },
+      ],
       matchWinner: null,
       statsRecorded: false,
     };
@@ -305,6 +378,8 @@ test.describe('솔로 티츄 E2E 실전 검증', () => {
 
     await page.getByTestId('open-score-history-btn').click();
     await expect(page.locator('dialog[open]').getByTestId('round-history-table')).toContainText('💥1');
+    await expect(page.locator('dialog[open]').getByTestId('round-history-table')).toContainText('원투');
+    await page.screenshot({ path: `${SCREENSHOT_DIR}/e2e-score-history.png` });
     await page.locator('dialog[open]').getByRole('button', { name: '닫기' }).last().click();
 
     expect(errors).toHaveLength(0);
