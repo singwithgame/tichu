@@ -510,7 +510,11 @@ export function GameTable({
         </div>
 
         <div className="seat-panel__bottom">
-          <span className="seat-panel__count">
+          <span
+            className={`seat-panel__count ${
+              finishIdx < 0 && count > 0 && count <= 3 ? 'is-low' : ''
+            }`}
+          >
             {finishIdx >= 0 ? `${finishIdx + 1}등 완주` : `${count}장`}
           </span>
 
