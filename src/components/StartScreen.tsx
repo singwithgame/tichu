@@ -43,7 +43,7 @@ interface StartScreenProps {
 const DIFF_OPTIONS: Array<{ value: Difficulty; label: string }> = [
   { value: 'beginner', label: '입문' },
   { value: 'normal', label: '보통' },
-  { value: 'hard', label: '어려움' },
+  { value: 'hard', label: '숙련' },
 ];
 
 const STYLE_OPTIONS: Array<{ value: PlayStyleSetting; label: string }> = [
@@ -68,14 +68,14 @@ const PRESETS: Array<{ id: string; label: string; desc: string; config: SeatDiff
   },
   {
     id: 'hard',
-    label: '전체 어려움',
+    label: '전체 숙련',
     desc: '치열한 고수전',
     config: { 1: 'hard', 2: 'hard', 3: 'hard' },
   },
   {
     id: 'challenge',
     label: '도전 모드',
-    desc: '파트너 입문 · 상대 어려움',
+    desc: '파트너 입문 · 상대 숙련',
     config: { 1: 'hard', 2: 'beginner', 3: 'hard' },
   },
 ];

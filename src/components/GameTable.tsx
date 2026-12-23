@@ -69,7 +69,7 @@ interface GameTableProps {
 const DIFF_LABEL_KO: Record<Difficulty, string> = {
   beginner: '입문',
   normal: '보통',
-  hard: '어려움',
+  hard: '숙련',
 };
 
 const STYLE_LABEL_KO: Record<PlayStyle, string> = {

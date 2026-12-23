@@ -319,23 +319,23 @@ function main() {
   );
 
   const spec = (diff: Difficulty, style: PlayStyle): TeamSpec => {
-    const dKo = diff === 'hard' ? '어려움' : diff === 'normal' ? '보통' : '입문';
+    const dKo = diff === 'hard' ? '숙련' : diff === 'normal' ? '보통' : '입문';
     const sKo = style === 'aggressive' ? '공격' : style === 'defensive' ? '수비' : '균형';
     return { label: `${dKo}·${sKo}`, diff, style };
   };
 
   // 1. 순수 난이도 검증 (동일 균형 성향)
   const diffResults = [
-    runMatchup('난이도: 어려움 vs 보통', spec('hard', 'balanced'), spec('normal', 'balanced'), matchesPerMatchup, 100000),
+    runMatchup('난이도: 숙련 vs 보통', spec('hard', 'balanced'), spec('normal', 'balanced'), matchesPerMatchup, 100000),
     runMatchup('난이도: 보통 vs 입문', spec('normal', 'balanced'), spec('beginner', 'balanced'), matchesPerMatchup, 200000),
-    runMatchup('난이도: 어려움 vs 입문', spec('hard', 'balanced'), spec('beginner', 'balanced'), matchesPerMatchup, 300000),
+    runMatchup('난이도: 숙련 vs 입문', spec('hard', 'balanced'), spec('beginner', 'balanced'), matchesPerMatchup, 300000),
   ];
 
-  // 2. 성향 밸런스 & 개성 검증 (어려움 난이도 고정)
+  // 2. 성향 밸런스 & 개성 검증 (숙련 난이도 고정)
   const styleHardResults = [
-    runMatchup('성향(어려움): 공격 vs 균형', spec('hard', 'aggressive'), spec('hard', 'balanced'), matchesPerMatchup, 400000),
-    runMatchup('성향(어려움): 수비 vs 균형', spec('hard', 'defensive'), spec('hard', 'balanced'), matchesPerMatchup, 500000),
-    runMatchup('성향(어려움): 공격 vs 수비', spec('hard', 'aggressive'), spec('hard', 'defensive'), matchesPerMatchup, 600000),
+    runMatchup('성향(숙련): 공격 vs 균형', spec('hard', 'aggressive'), spec('hard', 'balanced'), matchesPerMatchup, 400000),
+    runMatchup('성향(숙련): 수비 vs 균형', spec('hard', 'defensive'), spec('hard', 'balanced'), matchesPerMatchup, 500000),
+    runMatchup('성향(숙련): 공격 vs 수비', spec('hard', 'aggressive'), spec('hard', 'defensive'), matchesPerMatchup, 600000),
   ];
 
   // 3. 성향 밸런스 검증 (보통 난이도 고정)
@@ -347,8 +347,8 @@ function main() {
 
   // 4. 난이도 × 성향 교차(역전 여부) 검증
   const crossResults = [
-    runMatchup('교차: 어려움·수비 vs 보통·공격', spec('hard', 'defensive'), spec('normal', 'aggressive'), matchesPerMatchup, 1000000),
-    runMatchup('교차: 어려움·공격 vs 보통·수비', spec('hard', 'aggressive'), spec('normal', 'defensive'), matchesPerMatchup, 1100000),
+    runMatchup('교차: 숙련·수비 vs 보통·공격', spec('hard', 'defensive'), spec('normal', 'aggressive'), matchesPerMatchup, 1000000),
+    runMatchup('교차: 숙련·공격 vs 보통·수비', spec('hard', 'aggressive'), spec('normal', 'defensive'), matchesPerMatchup, 1100000),
     runMatchup('교차: 보통·수비 vs 입문·공격', spec('normal', 'defensive'), spec('beginner', 'aggressive'), matchesPerMatchup, 1200000),
   ];
 
@@ -358,7 +358,7 @@ function main() {
   const totalRounds = all.reduce((sum, r) => sum + r.rounds, 0);
 
   printSection('1. 순수 난이도 검증 (동일 균형 성향)', diffResults);
-  printSection('2. 성향 밸런스 & 개성 검증 (어려움)', styleHardResults);
+  printSection('2. 성향 밸런스 & 개성 검증 (숙련)', styleHardResults);
   printSection('3. 성향 밸런스 & 개성 검증 (보통)', styleNormalResults);
   printSection('4. 난이도 × 성향 교차 검증', crossResults);
 
