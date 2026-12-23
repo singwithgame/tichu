@@ -19,6 +19,7 @@ import {
   decideSmallTichu,
   decideTurnAction,
 } from '../src/engine/ai';
+import { generateAllLegalPlays, mustFulfillWish } from '../src/engine/combos';
 import {
   ALL_SEATS,
   createMatch,
@@ -47,8 +48,13 @@ interface TeamMetrics {
   smallAttempts: number;
   smallSuccess: number;
   bombsUsed: number;
+  interruptBombs: number;
   followTurns: number;
   passes: number;
+  choiceFollowTurns: number;
+  choicePasses: number;
+  totalLeads: number;
+  multiCardLeads: number;
   dogPlays: number;
 }
 
@@ -72,8 +78,13 @@ function emptyMetrics(): TeamMetrics {
     smallAttempts: 0,
     smallSuccess: 0,
     bombsUsed: 0,
+    interruptBombs: 0,
     followTurns: 0,
     passes: 0,
+    choiceFollowTurns: 0,
+    choicePasses: 0,
+    totalLeads: 0,
+    multiCardLeads: 0,
     dogPlays: 0,
   };
 }
@@ -156,6 +167,7 @@ function simulateMatch(
           const sp = seatSpec[seat];
           const bomb = decideAiBombInterrupt(buildAiView(s, seat, sp.diff, sp.style));
           if (bomb) {
+            metricForSeat(seat).interruptBombs++;
             s = playCards(s, seat, bomb.cards.map((c) => c.id));
             bombed = true;
             break;
@@ -169,13 +181,30 @@ function simulateMatch(
       const sp = seatSpec[turnSeat];
       const m = metricForSeat(turnSeat);
       const isFollow = s.trick.currentCombo !== null;
-      if (isFollow) m.followTurns++;
+      let hadFollowChoice = false;
+      if (isFollow) {
+        m.followTurns++;
+        const wishObl = mustFulfillWish(s.hands[turnSeat], s.trick.currentCombo, s.activeWish);
+        if (!wishObl) {
+          const legal = generateAllLegalPlays(s.hands[turnSeat], s.trick.currentCombo, null);
+          if (legal.length > 0) {
+            hadFollowChoice = true;
+            m.choiceFollowTurns++;
+          }
+        }
+      } else {
+        m.totalLeads++;
+      }
 
       const decision = decideTurnAction(buildAiView(s, turnSeat, sp.diff, sp.style));
       if (decision.action === 'pass') {
         m.passes++;
+        if (hadFollowChoice) m.choicePasses++;
         s = passTurn(s, turnSeat);
       } else {
+        if (!isFollow && (decision.cardIds?.length ?? 0) >= 2) {
+          m.multiCardLeads++;
+        }
         if (decision.cardIds?.length === 1 && decision.cardIds[0] === 'special-dog') {
           m.dogPlays++;
         }
@@ -271,10 +300,10 @@ function printSection(title: string, results: MatchupResult[]) {
       `  승률: ${r.teamA.label} ${winRateA.toFixed(1)}% (±${ci95.toFixed(1)}%) vs ${r.teamB.label} ${(100 - winRateA).toFixed(1)}% | 평균 점수차: ${avgMargin >= 0 ? '+' : ''}${avgMargin.toFixed(1)}점`,
     );
     console.log(
-      `  ${r.teamA.label}: 원투 ${pct(r.metricsA.oneTwos, r.rounds)} | 티츄 ${pct(tichuA, r.rounds)}(성공 ${pct(tichuOkA, tichuA)}; 라지 ${r.metricsA.grandSuccess}/${r.metricsA.grandAttempts}, 스몰 ${r.metricsA.smallSuccess}/${r.metricsA.smallAttempts}) | 폭탄 ${(r.metricsA.bombsUsed / r.rounds * 100).toFixed(1)}/100R | 패스율 ${pct(r.metricsA.passes, r.metricsA.followTurns)} | 개 ${r.metricsA.dogPlays}회`,
+      `  ${r.teamA.label}: 원투 ${pct(r.metricsA.oneTwos, r.rounds)} | 티츄 ${pct(tichuA, r.rounds)}(성공 ${pct(tichuOkA, tichuA)}; 라지 ${r.metricsA.grandSuccess}/${r.metricsA.grandAttempts}, 스몰 ${r.metricsA.smallSuccess}/${r.metricsA.smallAttempts}) | 기습폭탄 ${(r.metricsA.interruptBombs / r.rounds * 100).toFixed(1)}/100R | 선택패스율 ${pct(r.metricsA.choicePasses, r.metricsA.choiceFollowTurns)} | 다장선공 ${pct(r.metricsA.multiCardLeads, r.metricsA.totalLeads)} | 개 ${r.metricsA.dogPlays}회`,
     );
     console.log(
-      `  ${r.teamB.label}: 원투 ${pct(r.metricsB.oneTwos, r.rounds)} | 티츄 ${pct(tichuB, r.rounds)}(성공 ${pct(tichuOkB, tichuB)}; 라지 ${r.metricsB.grandSuccess}/${r.metricsB.grandAttempts}, 스몰 ${r.metricsB.smallSuccess}/${r.metricsB.smallAttempts}) | 폭탄 ${(r.metricsB.bombsUsed / r.rounds * 100).toFixed(1)}/100R | 패스율 ${pct(r.metricsB.passes, r.metricsB.followTurns)} | 개 ${r.metricsB.dogPlays}회`,
+      `  ${r.teamB.label}: 원투 ${pct(r.metricsB.oneTwos, r.rounds)} | 티츄 ${pct(tichuB, r.rounds)}(성공 ${pct(tichuOkB, tichuB)}; 라지 ${r.metricsB.grandSuccess}/${r.metricsB.grandAttempts}, 스몰 ${r.metricsB.smallSuccess}/${r.metricsB.smallAttempts}) | 기습폭탄 ${(r.metricsB.interruptBombs / r.rounds * 100).toFixed(1)}/100R | 선택패스율 ${pct(r.metricsB.choicePasses, r.metricsB.choiceFollowTurns)} | 다장선공 ${pct(r.metricsB.multiCardLeads, r.metricsB.totalLeads)} | 개 ${r.metricsB.dogPlays}회`,
     );
   }
 }
