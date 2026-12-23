@@ -137,7 +137,10 @@ export function SettingsModal({
         onToggleTrickPoints={onToggleTrickPoints}
         onToggleSound={onToggleSound}
       />
-      <div className="dialog-footer">
+      <div className="dialog-footer dialog-footer--between">
+        <span className="settings-version" data-testid="app-version-settings">
+          Tichu Training v{__APP_VERSION__} ({__BUILD_HASH__})
+        </span>
         <button type="button" className="btn btn--primary btn--sm" onClick={onClose}>
           완료
         </button>

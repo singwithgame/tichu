@@ -1,3 +1,5 @@
+import { execSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
@@ -5,8 +7,25 @@ import { VitePWA } from 'vite-plugin-pwa';
 // GitHub Pages 배포 시 서브경로(예: /tichu/)와 로컬 루트(/)를 모두 지원하도록 base를 환경변수로 설정합니다.
 const base = process.env.VITE_BASE_PATH || './';
 
+// package.json 버전과 현재 커밋 해시를 빌드 시점에 자동 주입합니다.
+const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as {
+  version: string;
+};
+let buildHash = 'local';
+try {
+  buildHash = execSync('git rev-parse --short HEAD', { stdio: ['ignore', 'pipe', 'ignore'] })
+    .toString()
+    .trim();
+} catch {
+  // git 환경이 없을 때는 기본값 유지
+}
+
 export default defineConfig({
   base,
+  define: {
+    __APP_VERSION__: JSON.stringify(pkg.version),
+    __BUILD_HASH__: JSON.stringify(buildHash),
+  },
   plugins: [
     react(),
     VitePWA({

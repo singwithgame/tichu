@@ -320,10 +320,30 @@ button {
 }
 
 .start-subtitle {
-  display: block;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   margin-block-start: 3px;
   font-size: 0.78rem;
   color: var(--text-secondary);
+}
+
+.version-tag {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: var(--gold);
+}
+
+.version-hash {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.7rem;
+  color: var(--text-muted);
+}
+
+.settings-version {
+  font-size: 0.74rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
 }
 
 .resume-card {

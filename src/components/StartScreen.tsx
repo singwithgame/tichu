@@ -128,7 +128,10 @@ export function StartScreen({
             </div>
             <div>
               <h1 className="start-title">Tichu Training</h1>
-              <span className="start-subtitle">1000점 매치</span>
+              <span className="start-subtitle" data-testid="app-version-home">
+                1000점 매치 · <span className="version-tag">v{__APP_VERSION__}</span>
+                <span className="version-hash">({__BUILD_HASH__})</span>
+              </span>
             </div>
           </div>
 
