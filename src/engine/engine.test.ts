@@ -387,6 +387,17 @@ describe('티츄 게임 상태 머신 (교환, 소원, 개, 용 양도, 원투, 
     // 2번이 K를 내며 3등 완주 → 라운드 즉시 종료!
     s = playCards(s, 2, [c('star', 13).id]);
     expect(s.phase).toBe('round_summary');
+    // 마지막에 낸 카드(파트너 K 싱글)와 각 플레이어별 획득/남은 패 점수가 복기용으로 보존되어야 함
+    expect(s.trick.lastPlayer).toBe(2);
+    expect(s.trick.currentCombo?.type).toBe('single');
+    expect(s.trick.currentCombo?.mainRank).toBe(13);
+    expect(s.lastRoundBreakdown?.finishOrder).toEqual([0, 1, 2, 3]);
+    expect(s.lastRoundBreakdown?.seatPoints).toEqual({
+      0: { wonTrickPoints: 20, remainingHandPoints: 0 },
+      1: { wonTrickPoints: 20, remainingHandPoints: 0 },
+      2: { wonTrickPoints: 20, remainingHandPoints: 0 },
+      3: { wonTrickPoints: 45, remainingHandPoints: -5 },
+    });
     // 우리팀: 0번(+20) + 2번(+10+10) + 3번트릭(+45) + 3번손패(-5) = 80
     // 상대팀: 1번(+20) = 20
     expect(s.lastRoundBreakdown?.cardPoints).toEqual({ our: 80, opp: 20 });

@@ -150,6 +150,8 @@ export interface RoundScoreBreakdown {
   }>;
   /** 이번 라운드 팀별 폭탄 사용 개수 */
   bombsUsed: { our: number; opp: number };
+  /** 라운드 종료 시 각 좌석의 획득 트릭 점수 및 남은 손패 점수 (정산표 복기용) */
+  seatPoints?: Record<Seat, { wonTrickPoints: number; remainingHandPoints: number }>;
   /** 라운드 최종 득점 합계 */
   roundTotal: { our: number; opp: number };
   /** 라운드 반영 후 누적 총점 */

@@ -533,15 +533,38 @@ test.describe('솔로 티츄 E2E 실전 검증', () => {
     await page.goto('/');
     await page.getByRole('button', { name: '이어하기' }).click();
 
-    // 마지막 카드 A 선택 후 내기 → 원투(+200) + 파트너 스몰 티츄 성공(+100) = 300점!
+    // 마지막 카드 A 선택 후 내기 → 먼저 '라운드 종료 복기 화면'에서 마지막 플레이·등수·남은 패 공개 확인!
     await page.locator('[data-card-id="jade-14"]').click();
     await expect(page.getByTestId('combo-preview-ok')).toContainText('A 싱글');
     await page.getByTestId('play-btn').click();
 
+    // 정산 모달이 바로 화면을 가리지 않고, 마지막 플레이와 남은 상대 패가 테이블 위에 그대로 표시되어야 함
+    await expect(page.getByTestId('round-summary-modal')).toBeHidden();
+    await expect(page.getByTestId('round-end-review-bar')).toBeVisible();
+    await expect(page.getByTestId('table-combo')).toContainText('A 싱글');
+    await expect(page.getByTestId('seat-rank-2')).toHaveText('1등');
+    await expect(page.getByTestId('seat-rank-0')).toHaveText('2등');
+    await expect(page.getByTestId('revealed-hand-1')).toBeVisible();
+    await expect(page.getByTestId('revealed-hand-3')).toBeVisible();
+    await page.screenshot({ path: `${SCREENSHOT_DIR}/e2e-round-end-review.png` });
+
+    // 사용자가 '라운드 정산 보기' 클릭 → 정산 모달 오픈 + 순위 & 개인 점수 표시 확인!
+    await page.getByTestId('open-round-summary-btn').click();
     await expect(page.getByTestId('round-summary-modal')).toBeVisible();
     await expect(page.getByTestId('round-summary-modal')).toContainText('원투(One-Two) 달성');
     await expect(page.getByTestId('round-summary-modal')).toContainText('파트너 스몰 ✓');
+    await expect(page.getByTestId('round-rankings-section')).toBeVisible();
+    await expect(page.getByTestId('summary-rank-row-2')).toContainText('1등');
+    await expect(page.getByTestId('summary-rank-row-0')).toContainText('2등');
     await expect(page.getByTestId('score-our')).toHaveText('300');
+    await page.screenshot({ path: `${SCREENSHOT_DIR}/e2e-round-summary-modal.png` });
+
+    // '테이블 다시 보기' 클릭 시 복기 화면 복귀 → 다시 정산 모달 열기 검증
+    await page.getByTestId('review-table-btn').click();
+    await expect(page.getByTestId('round-summary-modal')).toBeHidden();
+    await expect(page.getByTestId('round-end-review-bar')).toBeVisible();
+    await page.getByTestId('open-round-summary-btn').click();
+    await expect(page.getByTestId('round-summary-modal')).toBeVisible();
 
     // 다음 라운드 진입 → 2라운드 8장 선배분 확인
     await page.getByTestId('next-round-btn').click();

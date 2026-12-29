@@ -21,11 +21,13 @@ import { detectCombination, findAllPlayableBombs, mustFulfillWish } from '../eng
 import {
   formatComboLabel,
   formatRank,
+  getTeam,
   SEAT_NAMES_KO,
   sortCards,
   sumCardPoints,
 } from '../engine/deck';
 import {
+  ALL_SEATS,
   beginPlayAfterExchange,
   canDeclareSmallTichu,
   declareGrandTichu,
@@ -99,7 +101,15 @@ export function GameTable({
   const [sortDesc, setSortDesc] = useState(false);
   const [scoreHistoryOpen, setScoreHistoryOpen] = useState(false);
   const [pendingTichuConfirm, setPendingTichuConfirm] = useState<'small' | 'grand' | null>(null);
+  // 라운드 종료 시 정산 모달을 바로 띄우지 않고, 마지막 플레이·등수·남은 패를 먼저 확인한 뒤 사용자가 버튼을 눌러 열도록 관리
+  const [openedSummaryKey, setOpenedSummaryKey] = useState<string | null>(null);
   const prevMyTurnRef = useRef(false);
+
+  const currentRoundKey = `${game.matchId}-${game.roundNumber}`;
+  const isRoundEnded = game.phase === 'round_summary' || game.phase === 'match_over';
+  const isSummaryModalOpen =
+    isRoundEnded && game.lastRoundBreakdown !== null && openedSummaryKey === currentRoundKey;
+  const isRoundEndReview = isRoundEnded && !isSummaryModalOpen;
 
   // 교환 슬롯 상태 (좌측 상대 / 파트너 / 우측 상대)
   const [exchangeSlots, setExchangeSlots] = useState<Record<ExchangeSlotKey, Card | null>>({
@@ -431,8 +441,51 @@ export function GameTable({
 
   const handleNextRound = () => {
     soundEngine.playCard();
+    setOpenedSummaryKey(null);
     onUpdateGame(startNextRound(game));
   };
+
+  /** 좌석의 현재 등수 정보 계산 (1~4등 또는 원투 미완주) */
+  const getSeatRankInfo = (
+    seat: Seat,
+  ): { rankNumber: number | null; label: string; isLastUnfinished: boolean } => {
+    const idx = game.finishOrder.indexOf(seat);
+    if (idx >= 0) {
+      return {
+        rankNumber: idx + 1,
+        label: isRoundEnded ? `${idx + 1}등` : `${idx + 1}등 완주`,
+        isLastUnfinished: isRoundEnded && idx === 3,
+      };
+    }
+    if (isRoundEnded) {
+      return {
+        rankNumber: null,
+        label: '미완주',
+        isLastUnfinished: true,
+      };
+    }
+    return {
+      rankNumber: null,
+      label: '',
+      isLastUnfinished: false,
+    };
+  };
+
+  const formatSignedPts = (pts: number): string => (pts > 0 ? `+${pts}점` : `${pts}점`);
+
+  /** 라운드 종료 복기 화면에서 앞면 공개할 AI 좌석 목록 (파트너 → 왼쪽 → 오른쪽 순) */
+  const revealedAiSeats = useMemo<Array<1 | 2 | 3>>(() => {
+    if (!isRoundEndReview) return [];
+    return ([2, 3, 1] as const).filter((seat) => game.hands[seat].length > 0);
+  }, [isRoundEndReview, game.hands]);
+
+  /** 정산 모달에 표시할 4인 순위 순서 (완주 순서 → 미완주 좌석) */
+  const rankedSeatsForSummary = useMemo<Seat[]>(() => {
+    if (!game.lastRoundBreakdown) return [...ALL_SEATS];
+    const order = game.lastRoundBreakdown.finishOrder;
+    const rest = ALL_SEATS.filter((s) => !order.includes(s));
+    return [...order, ...rest];
+  }, [game.lastRoundBreakdown]);
 
   const getExchangeBadge = (cardId: string): string | undefined => {
     if (game.phase !== 'exchange') return undefined;
@@ -449,8 +502,9 @@ export function GameTable({
     exchangeSlots.partner !== null &&
     exchangeSlots.right !== null;
 
-  /** 좌·우·상단 상대/파트너의 남은 장수만큼 카드 뒷면 일부를 테두리에 배치 */
+  /** 좌·우·상단 상대/파트너의 남은 장수만큼 카드 뒷면 일부를 테두리에 배치 (라운드 종료 복기 중에는 앞면 공개하므로 숨김) */
   const renderEdgeFan = (seat: 1 | 2 | 3, edge: 'top' | 'left' | 'right') => {
+    if (isRoundEndReview) return null;
     const count = game.hands[seat].length;
     if (count === 0) return null;
     const tichu = game.tichuCalls[seat];
@@ -488,8 +542,11 @@ export function GameTable({
       game.trick.currentCombo !== null &&
       game.trick.passedSeats.includes(seat);
     const finishIdx = game.finishOrder.indexOf(seat);
+    const rankInfo = getSeatRankInfo(seat);
     const isLastPlayer =
-      game.phase === 'playing' && game.trick.lastPlayer === seat && game.trick.currentCombo !== null;
+      (game.phase === 'playing' || isRoundEndReview) &&
+      game.trick.lastPlayer === seat &&
+      game.trick.currentCombo !== null;
 
     const playStyle = game.playStyles?.[seat] ?? 'balanced';
     const tichuClass =
@@ -510,13 +567,25 @@ export function GameTable({
         </div>
 
         <div className="seat-panel__bottom">
-          <span
-            className={`seat-panel__count ${
-              finishIdx < 0 && count > 0 && count <= 3 ? 'is-low' : ''
-            }`}
-          >
-            {finishIdx >= 0 ? `${finishIdx + 1}등 완주` : `${count}장`}
-          </span>
+          {isRoundEnded ? (
+            <>
+              <span
+                className={`rank-pill rank-pill--${rankInfo.rankNumber ?? 4}`}
+                data-testid={`seat-rank-${seat}`}
+              >
+                {rankInfo.label}
+              </span>
+              {count > 0 && <span className="seat-panel__count">{count}장 남음</span>}
+            </>
+          ) : (
+            <span
+              className={`seat-panel__count ${
+                finishIdx < 0 && count > 0 && count <= 3 ? 'is-low' : ''
+              }`}
+            >
+              {finishIdx >= 0 ? `${finishIdx + 1}등 완주` : `${count}장`}
+            </span>
+          )}
 
           {tichu !== 'none' && (
             <span className={`pill pill--tichu ${tichu === 'grand' ? 'is-grand' : ''}`}>
@@ -524,7 +593,9 @@ export function GameTable({
             </span>
           )}
           {hasPassed && finishIdx < 0 && <span className="pill pill--pass">패스</span>}
-          {isLastPlayer && finishIdx < 0 && <span className="pill pill--lead">우세</span>}
+          {isLastPlayer && (finishIdx < 0 || isRoundEndReview) && (
+            <span className="pill pill--lead">{isRoundEndReview ? '마지막' : '우세'}</span>
+          )}
         </div>
       </div>
     );
@@ -709,12 +780,13 @@ export function GameTable({
             </div>
           )}
 
-          {/* 단계 3~4: 본 게임 테이블 트릭 표시 */}
+          {/* 단계 3~5: 본 게임 테이블 트릭 및 라운드 종료 직전 복기 화면 표시 */}
           {(game.phase === 'playing' ||
             game.phase === 'wish_select' ||
             game.phase === 'dragon_gift' ||
-            game.phase === 'exchange_review') && (
-            <div className="trick-stage">
+            game.phase === 'exchange_review' ||
+            isRoundEnded) && (
+            <div className={`trick-stage ${isRoundEndReview ? 'is-round-review' : ''}`}>
               {/* 현재 테이블 최상단 조합 + 트릭 바로 위·아래·좌·우 방향 화살표 */}
               <div className="trick-cards-area">
                 {game.trick.currentCombo ? (
@@ -736,14 +808,19 @@ export function GameTable({
                       )}
                       <div className="trick-combo-display__cards">
                         {game.trick.currentCombo.cards.map((card) => (
-                          <CardView key={card.id} card={card} theme={prefs.cardTheme} size="md" />
+                          <CardView
+                            key={card.id}
+                            card={card}
+                            theme={prefs.cardTheme}
+                            size={isRoundEndReview ? 'sm' : 'md'}
+                          />
                         ))}
                       </div>
                     </div>
                     <div className="trick-combo-display__caption">
                       <span className="trick-combo-display__who">
                         {game.trick.lastPlayer !== null
-                          ? SEAT_NAMES_KO[game.trick.lastPlayer]
+                          ? `${SEAT_NAMES_KO[game.trick.lastPlayer]}${isRoundEndReview ? ' (마지막 플레이)' : ''}`
                           : ''}
                       </span>
                       <span className="trick-combo-display__type">
@@ -762,11 +839,60 @@ export function GameTable({
                         ? game.currentTurn === 0
                           ? '내 선공 차례입니다. 원하는 족보를 내세요.'
                           : `${SEAT_NAMES_KO[game.currentTurn]}의 선공을 기다리는 중...`
-                        : '새 트릭 준비 중'}
+                        : isRoundEndReview
+                          ? `${game.roundNumber}라운드가 종료되었습니다.`
+                          : '새 트릭 준비 중'}
                     </span>
                   </div>
                 )}
               </div>
+
+              {/* 라운드 종료 직전 복기: 완주하지 못한 AI 플레이어의 남은 패를 앞면으로 공개 */}
+              {isRoundEndReview && (
+                <div className="revealed-hands" data-testid="round-end-revealed-hands">
+                  {revealedAiSeats.length > 0 ? (
+                    revealedAiSeats.map((seat) => {
+                      const remainCards = sortCards(game.hands[seat], false);
+                      const info = getSeatRankInfo(seat);
+                      const teamClass = seat === 2 ? 'is-our' : 'is-opp';
+                      return (
+                        <div
+                          key={seat}
+                          className={`revealed-hand-box ${teamClass}`}
+                          data-testid={`revealed-hand-${seat}`}
+                        >
+                          <div className="revealed-hand-box__head">
+                            <span className="revealed-hand-box__name">{SEAT_NAMES_KO[seat]}</span>
+                            <span className={`rank-pill rank-pill--${info.rankNumber ?? 4}`}>
+                              {info.label}
+                            </span>
+                            <span className="revealed-hand-box__count">
+                              남은 패 {remainCards.length}장
+                            </span>
+                          </div>
+                          <div className="revealed-hand-box__cards">
+                            {remainCards.map((card) => (
+                              <CardView
+                                key={card.id}
+                                card={card}
+                                theme={prefs.cardTheme}
+                                size="sm"
+                                disabled
+                              />
+                            ))}
+                          </div>
+                        </div>
+                      );
+                    })
+                  ) : (
+                    myHand.length > 0 && (
+                      <div className="revealed-hand-note">
+                        나 ({getSeatRankInfo(0).label} · {myHand.length}장 남음) — 아래 내 손패를 확인하세요
+                      </div>
+                    )
+                  )}
+                </div>
+              )}
 
               {/* 스마트 폭탄 끼어들기 2.8초 플로팅 바 */}
               {shouldOfferSmartBombPause && (
@@ -832,7 +958,22 @@ export function GameTable({
         <div className="player-meta-bar">
           <div className="player-controls__left">
             <span className="my-seat-tag">
-              나 {game.finishOrder.includes(0) ? `(${game.finishOrder.indexOf(0) + 1}등 완주)` : `(${myHand.length}장)`}
+              나{' '}
+              {isRoundEnded ? (
+                <>
+                  <span
+                    className={`rank-pill rank-pill--${getSeatRankInfo(0).rankNumber ?? 4}`}
+                    data-testid="seat-rank-0"
+                  >
+                    {getSeatRankInfo(0).label}
+                  </span>
+                  {myHand.length > 0 && ` (${myHand.length}장 남음)`}
+                </>
+              ) : game.finishOrder.includes(0) ? (
+                `(${game.finishOrder.indexOf(0) + 1}등 완주)`
+              ) : (
+                `(${myHand.length}장)`
+              )}
             </span>
             {game.tichuCalls[0] !== 'none' && (
               <span className={`pill pill--tichu ${game.tichuCalls[0] === 'grand' ? 'is-grand' : ''}`}>
@@ -886,6 +1027,28 @@ export function GameTable({
             )}
           </div>
         </div>
+
+        {/* 라운드 종료 복기 액션 바: 마지막 패·등수·남은 패 확인 후 사용자가 직접 정산 모달 진입 */}
+        {isRoundEndReview && game.lastRoundBreakdown && (
+          <div className="round-end-bar" data-testid="round-end-review-bar">
+            <span className="round-end-bar__summary">
+              {game.lastRoundBreakdown.oneTwoTeam
+                ? `✨ ${game.lastRoundBreakdown.oneTwoTeam === 'our' ? '우리 팀' : '상대 팀'} 원투 달성!`
+                : `${game.roundNumber}라운드 종료 · 마지막 상황을 확인하세요`}
+            </span>
+            <button
+              type="button"
+              className="btn btn--gold btn--play-main"
+              onClick={() => {
+                soundEngine.playSelect();
+                setOpenedSummaryKey(currentRoundKey);
+              }}
+              data-testid="open-round-summary-btn"
+            >
+              {game.phase === 'match_over' ? '최종 결과 보기' : '라운드 정산 보기'}
+            </button>
+          </div>
+        )}
 
         {/* 손패 바로 위 중앙 대형 액션 버튼 바 (패스 · 내기 · 스몰 티츄) */}
         {game.phase === 'playing' && (
@@ -1096,10 +1259,7 @@ export function GameTable({
 
       {/* 모달 4: 라운드 정산표 & 1000점 매치 최종 종료 */}
       <ModalDialog
-        open={
-          (game.phase === 'round_summary' || game.phase === 'match_over') &&
-          game.lastRoundBreakdown !== null
-        }
+        open={isSummaryModalOpen}
         title={
           game.phase === 'match_over'
             ? game.matchWinner === 'our'
@@ -1132,6 +1292,71 @@ export function GameTable({
                 달성! (+200점)
               </div>
             )}
+
+            {/* 이번 라운드 1~4등 순위 및 플레이어별 획득 점수 (복기용) */}
+            <div className="round-rankings" data-testid="round-rankings-section">
+              <div className="round-rankings__head">
+                <h2 className="round-rankings__title">라운드 순위 · 개인 획득 점수</h2>
+                {game.lastRoundBreakdown.oneTwoTeam && (
+                  <span className="round-rankings__sub">원투로 카드 점수 미반영 (참고용)</span>
+                )}
+              </div>
+              <div className="round-rankings__list">
+                {rankedSeatsForSummary.map((seat, idx) => {
+                  const bd = game.lastRoundBreakdown!;
+                  const isFinished = bd.finishOrder.includes(seat);
+                  const isOneTwo = bd.oneTwoTeam !== null;
+                  const rankNum = isFinished ? idx + 1 : null;
+                  const rankText = rankNum !== null ? `${rankNum}등` : '미완주';
+                  const team = getTeam(seat);
+                  const tichuAdj = bd.tichuAdjustments.find((a) => a.seat === seat);
+                  const sp = bd.seatPoints?.[seat];
+                  const isFourthNormal = !isOneTwo && rankNum === 4;
+
+                  return (
+                    <div
+                      key={seat}
+                      className={`rank-row ${team === 'our' ? 'is-our' : 'is-opp'}`}
+                      data-testid={`summary-rank-row-${seat}`}
+                    >
+                      <div className="rank-row__left">
+                        <span className={`rank-pill rank-pill--${rankNum ?? 4}`}>{rankText}</span>
+                        <span className="rank-row__name">{SEAT_NAMES_KO[seat]}</span>
+                        <span className="rank-row__team">{team === 'our' ? '우리' : '상대'}</span>
+                        {tichuAdj && (
+                          <span
+                            className={`rbadge ${tichuAdj.success ? 'rbadge--ok' : 'rbadge--fail'}`}
+                          >
+                            {tichuAdj.call === 'grand' ? '라지' : '스몰'}{' '}
+                            {tichuAdj.success ? '✓' : '✗'}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="rank-row__right">
+                        {sp ? (
+                          <>
+                            <span className="rank-row__pts">
+                              트릭 <strong>{formatSignedPts(sp.wonTrickPoints)}</strong>
+                            </span>
+                            {isFourthNormal && (
+                              <span className="rank-row__transfer">
+                                {sp.wonTrickPoints !== 0 && '→ 1등 팀 이관'}
+                                {sp.wonTrickPoints !== 0 && sp.remainingHandPoints !== 0 && ' · '}
+                                {sp.remainingHandPoints !== 0 &&
+                                  `남은 패 ${formatSignedPts(sp.remainingHandPoints)} → 상대 팀`}
+                              </span>
+                            )}
+                          </>
+                        ) : (
+                          <span className="rank-row__pts">-</span>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
 
             <table className="score-table">
               <thead>
@@ -1208,32 +1433,42 @@ export function GameTable({
                 </p>
               )}
 
-            <div className="dialog-footer">
-              {game.phase === 'match_over' ? (
-                <>
-                  <button type="button" className="btn btn--secondary" onClick={onReturnHome}>
-                    홈으로
-                  </button>
+            <div className="dialog-footer dialog-footer--between">
+              <button
+                type="button"
+                className="btn btn--ghost btn--sm"
+                onClick={() => setOpenedSummaryKey(null)}
+                data-testid="review-table-btn"
+              >
+                테이블 다시 보기
+              </button>
+              <div className="dialog-footer__actions">
+                {game.phase === 'match_over' ? (
+                  <>
+                    <button type="button" className="btn btn--secondary" onClick={onReturnHome}>
+                      홈으로
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn--primary"
+                      onClick={onStartNewMatch}
+                      autoFocus
+                    >
+                      새 매치 시작
+                    </button>
+                  </>
+                ) : (
                   <button
                     type="button"
                     className="btn btn--primary"
-                    onClick={onStartNewMatch}
+                    onClick={handleNextRound}
                     autoFocus
+                    data-testid="next-round-btn"
                   >
-                    새 매치 시작
+                    다음 라운드 시작
                   </button>
-                </>
-              ) : (
-                <button
-                  type="button"
-                  className="btn btn--primary"
-                  onClick={handleNextRound}
-                  autoFocus
-                  data-testid="next-round-btn"
-                >
-                  다음 라운드 시작
-                </button>
-              )}
+                )}
+              </div>
             </div>
           </div>
         )}

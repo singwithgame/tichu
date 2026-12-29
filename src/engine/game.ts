@@ -517,6 +517,13 @@ export function playCards(
 
   // 1) 개(Dog) 카드 처리: 선공을 파트너에게 즉시 넘김 (폭탄/응수 불가)
   if (combo.type === 'dog') {
+    const dogTrick: TrickState = {
+      pile: [...combo.cards],
+      currentCombo: combo,
+      lastPlayer: seat,
+      passedSeats: [],
+      history: [{ seat, combo }],
+    };
     const intermediate: GameState = {
       ...state,
       hands,
@@ -524,7 +531,7 @@ export function playCards(
       playedCardsPublic,
       finishOrder,
       activeWish,
-      trick: createEmptyTrick(),
+      trick: isOneTwo || isThreeOut ? dogTrick : createEmptyTrick(),
       lastActionText: `${SEAT_NAMES_KO[seat]}이(가) 개를 내어 파트너에게 선을 넘겼습니다.`,
     };
 
@@ -571,9 +578,16 @@ export function playCards(
     lastActionText: actionLabel,
   };
 
-  // 원투(1·2등 같은 팀) 달성 시 카드 점수 무시하고 즉시 라운드 종료
+  // 원투(1·2등 같은 팀) 달성 시 카드 점수 무시하고 즉시 라운드 종료 (단, 복기용 트릭 점수와 마지막 플레이는 보존)
   if (isOneTwo) {
-    return finalizeRound(baseNextState);
+    const wonTricks = {
+      ...baseNextState.wonTricks,
+      [seat]: [...baseNextState.wonTricks[seat], ...updatedPile],
+    };
+    return finalizeRound({
+      ...baseNextState,
+      wonTricks,
+    });
   }
 
   // 3명 완주 시 라운드 종료 (단, 마지막 카드가 용이면 남은 상대에게 자동 양도 또는 선택 후 종료)
@@ -591,7 +605,6 @@ export function playCards(
     return finalizeRound({
       ...baseNextState,
       wonTricks,
-      trick: createEmptyTrick(),
     });
   }
 
@@ -743,7 +756,7 @@ function handleDragonTrickWin(
     const updated: GameState = {
       ...state,
       wonTricks,
-      trick: createEmptyTrick(),
+      trick: endsRoundAfterGift ? state.trick : createEmptyTrick(),
       pendingDragonGift: null,
       lastActionText: `상대 팀 중 ${SEAT_NAMES_KO[soleRecipient]}만 남아 용 트릭을 자동 양도했습니다.`,
     };
@@ -762,7 +775,7 @@ function handleDragonTrickWin(
   return {
     ...state,
     phase: 'dragon_gift',
-    trick: createEmptyTrick(),
+    trick: endsRoundAfterGift ? state.trick : createEmptyTrick(),
     pendingDragonGift: {
       winner,
       pile,
@@ -879,6 +892,25 @@ export function finalizeRound(state: GameState): GameState {
     ? { ...state.bombsUsedThisRound }
     : { our: 0, opp: 0 };
 
+  const seatPoints: Record<Seat, { wonTrickPoints: number; remainingHandPoints: number }> = {
+    0: {
+      wonTrickPoints: sumCardPoints(state.wonTricks[0]),
+      remainingHandPoints: sumCardPoints(state.hands[0]),
+    },
+    1: {
+      wonTrickPoints: sumCardPoints(state.wonTricks[1]),
+      remainingHandPoints: sumCardPoints(state.hands[1]),
+    },
+    2: {
+      wonTrickPoints: sumCardPoints(state.wonTricks[2]),
+      remainingHandPoints: sumCardPoints(state.hands[2]),
+    },
+    3: {
+      wonTrickPoints: sumCardPoints(state.wonTricks[3]),
+      remainingHandPoints: sumCardPoints(state.hands[3]),
+    },
+  };
+
   const breakdown: RoundScoreBreakdown = {
     roundNumber: state.roundNumber,
     oneTwoTeam,
@@ -886,6 +918,7 @@ export function finalizeRound(state: GameState): GameState {
     cardPoints,
     tichuAdjustments,
     bombsUsed,
+    seatPoints,
     roundTotal,
     cumulativeScores,
   };
@@ -906,11 +939,17 @@ export function finalizeRound(state: GameState): GameState {
     ? `${oneTwoTeam === 'our' ? '우리 팀' : '상대 팀'} 원투 승리! (+200)`
     : `${state.roundNumber}라운드 종료 (우리 ${roundTotal.our >= 0 ? '+' : ''}${roundTotal.our} / 상대 ${roundTotal.opp >= 0 ? '+' : ''}${roundTotal.opp})`;
 
+  const finalLogText =
+    state.lastActionText && !state.lastActionText.includes('라운드 종료')
+      ? `${state.lastActionText} · ${summaryText}`
+      : summaryText;
+
   return {
     ...state,
     scores: cumulativeScores,
     finishOrder,
-    trick: createEmptyTrick(),
+    // 마지막에 누가 어떤 카드를 냈는지 종료 확인 화면에서 그대로 볼 수 있도록 trick 유지!
+    trick: state.trick,
     activeWish: null,
     pendingWishSeat: null,
     pendingDragonGift: null,
@@ -918,7 +957,7 @@ export function finalizeRound(state: GameState): GameState {
     lastRoundBreakdown: breakdown,
     roundHistory: [...state.roundHistory, breakdown],
     matchWinner,
-    lastActionText: summaryText,
+    lastActionText: finalLogText,
   };
 }
 
