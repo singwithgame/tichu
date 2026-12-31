@@ -249,7 +249,7 @@ export function resetStats(): LocalStats {
   return fresh;
 }
 
-/** 카카오톡 등 메신저에 바로 붙여넣기 좋은 간결한 전적 텍스트 생성 */
+/** 카카오톡 등 메신저에 바로 붙여넣기 좋은 간결한 게임 통계 텍스트 생성 */
 export function formatStatsForShare(stats: LocalStats): string {
   const winRate =
     stats.matchesPlayed > 0
@@ -258,22 +258,29 @@ export function formatStatsForShare(stats: LocalStats): string {
 
   const ranks = stats.finishRankCounts ?? { 1: 0, 2: 0, 3: 0, 4: 0 };
   const totalRanked = ranks[1] + ranks[2] + ranks[3] + ranks[4];
-  const rankSummary =
-    totalRanked > 0
-      ? ([1, 2, 3, 4] as const)
-          .map((r) => `${r}등 ${Math.round((ranks[r] / totalRanked) * 100)}%`)
-          .join(' · ')
-      : '-';
+  const unrankedOneTwoLoss = Math.max(0, stats.roundsPlayed - totalRanked);
+
+  const fmtRank = (r: 1 | 2 | 3 | 4) => {
+    const cnt = ranks[r];
+    const pct = totalRanked > 0 ? `${Math.round((cnt / totalRanked) * 100)}%` : '-';
+    return `${r}등 ${pct} (${cnt}회)`;
+  };
 
   const fmtTichu = (ok: number, total: number) =>
     total > 0 ? `${Math.round((ok / total) * 100)}% (${ok}/${total})` : '-';
 
+  const roundHeader =
+    unrankedOneTwoLoss > 0
+      ? `📊 라운드 등수 (총 ${stats.roundsPlayed}라운드 · 원투 패배 ${unrankedOneTwoLoss}회 제외)`
+      : `📊 라운드 등수 (총 ${stats.roundsPlayed}라운드)`;
+
   const lines = [
-    '🃏 Tichu Training 전적',
+    '🃏 Tichu 게임 통계',
     '━━━━━━━━━━━━━━',
     `🏆 매치: ${stats.matchesWon}승 ${stats.matchesLost}패 (${winRate})`,
-    `⭐ 최고 점수: ${stats.highestScore.toLocaleString()}점 · 총 ${stats.roundsPlayed}라운드`,
-    `🥇 라운드 등수: ${rankSummary}`,
+    roundHeader,
+    `   ${fmtRank(1)} · ${fmtRank(2)}`,
+    `   ${fmtRank(3)} · ${fmtRank(4)}`,
     `🔥 스몰 티츄: ${fmtTichu(stats.smallTichuSucceeded, stats.smallTichuAttempted)} | 라지 티츄: ${fmtTichu(stats.grandTichuSucceeded, stats.grandTichuAttempted)}`,
     `✨ 원투: 달성 ${stats.oneTwosAchieved}회 · 당함 ${stats.oneTwosConceded}회`,
   ];

@@ -484,8 +484,11 @@ test.describe('솔로 티츄 E2E 실전 검증', () => {
     const copiedText = await page.evaluate(
       () => (window as unknown as { __copiedText?: string }).__copiedText ?? '',
     );
-    expect(copiedText).toContain('🃏 Tichu Training 전적');
-    expect(copiedText).toContain('1등 38%');
+    expect(copiedText).toContain('🃏 Tichu 게임 통계');
+    expect(copiedText).not.toContain('최고 점수');
+    expect(copiedText).toContain('총 42라운드');
+    expect(copiedText).toContain('1등 38% (15회)');
+    expect(copiedText).toContain('4등 13% (5회)');
     expect(copiedText).toContain('원투:');
 
     await page.screenshot({ path: `${SCREENSHOT_DIR}/e2e-stats-modal.png` });
