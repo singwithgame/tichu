@@ -249,6 +249,38 @@ export function resetStats(): LocalStats {
   return fresh;
 }
 
+/** 카카오톡 등 메신저에 바로 붙여넣기 좋은 간결한 전적 텍스트 생성 */
+export function formatStatsForShare(stats: LocalStats): string {
+  const winRate =
+    stats.matchesPlayed > 0
+      ? `승률 ${Math.round((stats.matchesWon / stats.matchesPlayed) * 100)}%`
+      : '기록 없음';
+
+  const ranks = stats.finishRankCounts ?? { 1: 0, 2: 0, 3: 0, 4: 0 };
+  const totalRanked = ranks[1] + ranks[2] + ranks[3] + ranks[4];
+  const rankSummary =
+    totalRanked > 0
+      ? ([1, 2, 3, 4] as const)
+          .map((r) => `${r}등 ${Math.round((ranks[r] / totalRanked) * 100)}%`)
+          .join(' · ')
+      : '-';
+
+  const fmtTichu = (ok: number, total: number) =>
+    total > 0 ? `${Math.round((ok / total) * 100)}% (${ok}/${total})` : '-';
+
+  const lines = [
+    '🃏 Tichu Training 전적',
+    '━━━━━━━━━━━━━━',
+    `🏆 매치: ${stats.matchesWon}승 ${stats.matchesLost}패 (${winRate})`,
+    `⭐ 최고 점수: ${stats.highestScore.toLocaleString()}점 · 총 ${stats.roundsPlayed}라운드`,
+    `🥇 라운드 등수: ${rankSummary}`,
+    `🔥 스몰 티츄: ${fmtTichu(stats.smallTichuSucceeded, stats.smallTichuAttempted)} | 라지 티츄: ${fmtTichu(stats.grandTichuSucceeded, stats.grandTichuAttempted)}`,
+    `✨ 원투: 달성 ${stats.oneTwosAchieved}회 · 당함 ${stats.oneTwosConceded}회`,
+  ];
+
+  return lines.join('\n');
+}
+
 /** 완료된 1000점 매치 결과를 로컬 통계에 반영 */
 export function recordMatchIntoStats(state: GameState): LocalStats {
   const current = loadStats();

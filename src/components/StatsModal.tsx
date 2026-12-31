@@ -1,5 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { Check, Copy } from 'lucide-react';
 import type { LocalStats } from '../engine/types';
+import { formatStatsForShare } from '../utils/storage';
 import { ModalDialog } from './ModalDialog';
 
 interface StatsModalProps {
@@ -23,6 +25,16 @@ const RANK_META = [
 
 export function StatsModal({ open, stats, onClose, onReset }: StatsModalProps) {
   const [confirmingReset, setConfirmingReset] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const copiedTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copiedTimerRef.current !== null) {
+        window.clearTimeout(copiedTimerRef.current);
+      }
+    };
+  }, []);
 
   const winRate =
     stats.matchesPlayed > 0
@@ -35,7 +47,50 @@ export function StatsModal({ open, stats, onClose, onReset }: StatsModalProps) {
 
   const handleClose = () => {
     setConfirmingReset(false);
+    setCopied(false);
     onClose();
+  };
+
+  /** 메신저 붙여넣기용 텍스트를 클립보드에 복사 (모바일/비보안 환경 폴백 포함) */
+  const handleCopyStats = async () => {
+    const text = formatStatsForShare(stats);
+    let ok = false;
+
+    if (navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(text);
+        ok = true;
+      } catch {
+        ok = false;
+      }
+    }
+
+    if (!ok) {
+      try {
+        const textarea = document.createElement('textarea');
+        textarea.value = text;
+        textarea.setAttribute('readonly', '');
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        textarea.style.pointerEvents = 'none';
+        document.body.appendChild(textarea);
+        textarea.select();
+        ok = document.execCommand('copy');
+        document.body.removeChild(textarea);
+      } catch {
+        ok = false;
+      }
+    }
+
+    if (ok) {
+      setCopied(true);
+      if (copiedTimerRef.current !== null) {
+        window.clearTimeout(copiedTimerRef.current);
+      }
+      copiedTimerRef.current = window.setTimeout(() => {
+        setCopied(false);
+      }, 2200);
+    }
   };
 
   return (
@@ -171,9 +226,20 @@ export function StatsModal({ open, stats, onClose, onReset }: StatsModalProps) {
           </div>
         )}
 
-        <button type="button" className="btn btn--secondary btn--sm" onClick={handleClose}>
-          닫기
-        </button>
+        <div className="dialog-footer__actions">
+          <button
+            type="button"
+            className={`btn btn--sm ${copied ? 'btn--gold' : 'btn--primary'}`}
+            onClick={handleCopyStats}
+            data-testid="copy-stats-btn"
+          >
+            {copied ? <Check size={14} /> : <Copy size={14} />}
+            <span>{copied ? '복사됨!' : '텍스트 복사'}</span>
+          </button>
+          <button type="button" className="btn btn--secondary btn--sm" onClick={handleClose}>
+            닫기
+          </button>
+        </div>
       </div>
     </ModalDialog>
   );

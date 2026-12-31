@@ -461,11 +461,33 @@ test.describe('솔로 티츄 E2E 실전 검증', () => {
     await page.screenshot({ path: `${SCREENSHOT_DIR}/e2e-score-history.png` });
     await page.locator('dialog[open]').getByRole('button', { name: '닫기' }).last().click();
 
-    // 전적 통계 모달 스크린샷 및 나의 라운드별 등수 비율 검증 (15/40 = 38%)
+    // 전적 통계 모달 스크린샷, 나의 라운드별 등수 비율 검증 (15/40 = 38%) 및 텍스트 복사 검증
     await page.getByRole('button', { name: '전적 통계 보기' }).click();
     await expect(page.getByTestId('stat-rank-1')).toContainText('38%');
     await expect(page.getByTestId('stat-rank-1')).toContainText('15회');
     await expect(page.getByTestId('stat-rank-4')).toContainText('13%');
+
+    // 클립보드 가로채기로 메신저 공유용 텍스트 복사 내용 및 버튼 피드백 검증
+    await page.evaluate(() => {
+      (window as unknown as { __copiedText?: string }).__copiedText = '';
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: {
+          writeText: async (text: string) => {
+            (window as unknown as { __copiedText?: string }).__copiedText = text;
+          },
+        },
+      });
+    });
+    await page.getByTestId('copy-stats-btn').click();
+    await expect(page.getByTestId('copy-stats-btn')).toContainText('복사됨!');
+    const copiedText = await page.evaluate(
+      () => (window as unknown as { __copiedText?: string }).__copiedText ?? '',
+    );
+    expect(copiedText).toContain('🃏 Tichu Training 전적');
+    expect(copiedText).toContain('1등 38%');
+    expect(copiedText).toContain('원투:');
+
     await page.screenshot({ path: `${SCREENSHOT_DIR}/e2e-stats-modal.png` });
     await page.locator('dialog[open]').getByRole('button', { name: '닫기' }).last().click();
 
