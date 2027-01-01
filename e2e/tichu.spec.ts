@@ -485,6 +485,8 @@ test.describe('솔로 티츄 E2E 실전 검증', () => {
 
     // 전적 통계 모달 스크린샷, 나의 라운드별 등수 비율 검증 (15/40 = 38%) 및 텍스트 복사 검증
     await page.getByRole('button', { name: '전적 통계 보기' }).click();
+    await expect(page.locator('dialog[open]')).not.toContainText('최고 점수');
+    await expect(page.getByTestId('stat-rounds-played')).toContainText('42라운드');
     await expect(page.getByTestId('stat-rank-1')).toContainText('38%');
     await expect(page.getByTestId('stat-rank-1')).toContainText('15회');
     await expect(page.getByTestId('stat-rank-4')).toContainText('13%');

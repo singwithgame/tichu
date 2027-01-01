@@ -42,6 +42,11 @@ export function StatsModal({ open, stats, onClose, onReset }: StatsModalProps) {
       ? `${Math.round((stats.matchesWon / stats.matchesPlayed) * 100)}%`
       : '-';
 
+  const avgRoundsPerMatch =
+    stats.matchesPlayed > 0
+      ? `매치당 평균 ${(stats.roundsPlayed / stats.matchesPlayed).toFixed(1)}라운드`
+      : '완료된 매치 기준';
+
   const ranks = stats.finishRankCounts ?? { 1: 0, 2: 0, 3: 0, 4: 0 };
   const totalRanked = ranks[1] + ranks[2] + ranks[3] + ranks[4];
   const unrankedOneTwoLoss = Math.max(0, stats.roundsPlayed - totalRanked);
@@ -116,10 +121,10 @@ export function StatsModal({ open, stats, onClose, onReset }: StatsModalProps) {
           </span>
         </div>
 
-        <div className="stat-box">
-          <span className="stat-box__label">최고 점수</span>
-          <strong className="stat-box__value">{stats.highestScore.toLocaleString()}</strong>
-          <span className="stat-box__sub">누적 {stats.roundsPlayed}라운드 플레이</span>
+        <div className="stat-box" data-testid="stat-rounds-played">
+          <span className="stat-box__label">누적 라운드</span>
+          <strong className="stat-box__value">{stats.roundsPlayed.toLocaleString()}라운드</strong>
+          <span className="stat-box__sub">{avgRoundsPerMatch}</span>
         </div>
 
         {/* 나의 라운드별 완주 등수(1~4등) 비율 */}
