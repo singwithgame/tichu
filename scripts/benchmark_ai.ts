@@ -312,10 +312,13 @@ function main() {
   const argMatches = Number(process.argv[2]);
   const matchesPerMatchup =
     Number.isFinite(argMatches) && argMatches >= 2 ? Math.floor(argMatches / 2) * 2 : 200;
+  const argSeedOffset = Number(process.argv[3]);
+  const seedOffset =
+    Number.isFinite(argSeedOffset) && argSeedOffset >= 0 ? Math.floor(argSeedOffset) : 0;
 
   const t0 = Date.now();
   console.log(
-    `Tichu Training AI 벤치마크 시작 (대진당 ${matchesPerMatchup}매치 미러 시뮬레이션)...`,
+    `Tichu Training AI 벤치마크 시작 (대진당 ${matchesPerMatchup}매치 미러 시뮬레이션${seedOffset > 0 ? `, 시드 오프셋 +${seedOffset}` : ''})...`,
   );
 
   const spec = (diff: Difficulty, style: PlayStyle): TeamSpec => {
@@ -326,41 +329,54 @@ function main() {
 
   // 1. 순수 난이도 검증 (동일 균형 성향)
   const diffResults = [
-    runMatchup('난이도: 숙련 vs 보통', spec('hard', 'balanced'), spec('normal', 'balanced'), matchesPerMatchup, 100000),
-    runMatchup('난이도: 보통 vs 입문', spec('normal', 'balanced'), spec('beginner', 'balanced'), matchesPerMatchup, 200000),
-    runMatchup('난이도: 숙련 vs 입문', spec('hard', 'balanced'), spec('beginner', 'balanced'), matchesPerMatchup, 300000),
+    runMatchup('난이도: 숙련 vs 보통', spec('hard', 'balanced'), spec('normal', 'balanced'), matchesPerMatchup, 100000 + seedOffset),
+    runMatchup('난이도: 보통 vs 입문', spec('normal', 'balanced'), spec('beginner', 'balanced'), matchesPerMatchup, 200000 + seedOffset),
+    runMatchup('난이도: 숙련 vs 입문', spec('hard', 'balanced'), spec('beginner', 'balanced'), matchesPerMatchup, 300000 + seedOffset),
   ];
 
   // 2. 성향 밸런스 & 개성 검증 (숙련 난이도 고정)
   const styleHardResults = [
-    runMatchup('성향(숙련): 공격 vs 균형', spec('hard', 'aggressive'), spec('hard', 'balanced'), matchesPerMatchup, 400000),
-    runMatchup('성향(숙련): 수비 vs 균형', spec('hard', 'defensive'), spec('hard', 'balanced'), matchesPerMatchup, 500000),
-    runMatchup('성향(숙련): 공격 vs 수비', spec('hard', 'aggressive'), spec('hard', 'defensive'), matchesPerMatchup, 600000),
+    runMatchup('성향(숙련): 공격 vs 균형', spec('hard', 'aggressive'), spec('hard', 'balanced'), matchesPerMatchup, 400000 + seedOffset),
+    runMatchup('성향(숙련): 수비 vs 균형', spec('hard', 'defensive'), spec('hard', 'balanced'), matchesPerMatchup, 500000 + seedOffset),
+    runMatchup('성향(숙련): 공격 vs 수비', spec('hard', 'aggressive'), spec('hard', 'defensive'), matchesPerMatchup, 600000 + seedOffset),
   ];
 
   // 3. 성향 밸런스 검증 (보통 난이도 고정)
   const styleNormalResults = [
-    runMatchup('성향(보통): 공격 vs 균형', spec('normal', 'aggressive'), spec('normal', 'balanced'), matchesPerMatchup, 700000),
-    runMatchup('성향(보통): 수비 vs 균형', spec('normal', 'defensive'), spec('normal', 'balanced'), matchesPerMatchup, 800000),
-    runMatchup('성향(보통): 공격 vs 수비', spec('normal', 'aggressive'), spec('normal', 'defensive'), matchesPerMatchup, 900000),
+    runMatchup('성향(보통): 공격 vs 균형', spec('normal', 'aggressive'), spec('normal', 'balanced'), matchesPerMatchup, 700000 + seedOffset),
+    runMatchup('성향(보통): 수비 vs 균형', spec('normal', 'defensive'), spec('normal', 'balanced'), matchesPerMatchup, 800000 + seedOffset),
+    runMatchup('성향(보통): 공격 vs 수비', spec('normal', 'aggressive'), spec('normal', 'defensive'), matchesPerMatchup, 900000 + seedOffset),
   ];
 
-  // 4. 난이도 × 성향 교차(역전 여부) 검증
+  // 4. 성향 밸런스 & 과잉패스 해소 검증 (입문 난이도 고정)
+  const styleBeginnerResults = [
+    runMatchup('성향(입문): 수비 vs 균형', spec('beginner', 'defensive'), spec('beginner', 'balanced'), matchesPerMatchup, 1300000 + seedOffset),
+    runMatchup('성향(입문): 공격 vs 수비', spec('beginner', 'aggressive'), spec('beginner', 'defensive'), matchesPerMatchup, 1400000 + seedOffset),
+  ];
+
+  // 5. 난이도 × 성향 교차(역전 여부) 검증
   const crossResults = [
-    runMatchup('교차: 숙련·수비 vs 보통·공격', spec('hard', 'defensive'), spec('normal', 'aggressive'), matchesPerMatchup, 1000000),
-    runMatchup('교차: 숙련·공격 vs 보통·수비', spec('hard', 'aggressive'), spec('normal', 'defensive'), matchesPerMatchup, 1100000),
-    runMatchup('교차: 보통·수비 vs 입문·공격', spec('normal', 'defensive'), spec('beginner', 'aggressive'), matchesPerMatchup, 1200000),
+    runMatchup('교차: 숙련·수비 vs 보통·공격', spec('hard', 'defensive'), spec('normal', 'aggressive'), matchesPerMatchup, 1000000 + seedOffset),
+    runMatchup('교차: 숙련·공격 vs 보통·수비', spec('hard', 'aggressive'), spec('normal', 'defensive'), matchesPerMatchup, 1100000 + seedOffset),
+    runMatchup('교차: 보통·수비 vs 입문·공격', spec('normal', 'defensive'), spec('beginner', 'aggressive'), matchesPerMatchup, 1200000 + seedOffset),
   ];
 
   const elapsedSec = ((Date.now() - t0) / 1000).toFixed(2);
-  const all = [...diffResults, ...styleHardResults, ...styleNormalResults, ...crossResults];
+  const all = [
+    ...diffResults,
+    ...styleHardResults,
+    ...styleNormalResults,
+    ...styleBeginnerResults,
+    ...crossResults,
+  ];
   const totalMatches = all.reduce((sum, r) => sum + r.matches, 0);
   const totalRounds = all.reduce((sum, r) => sum + r.rounds, 0);
 
   printSection('1. 순수 난이도 검증 (동일 균형 성향)', diffResults);
   printSection('2. 성향 밸런스 & 개성 검증 (숙련)', styleHardResults);
   printSection('3. 성향 밸런스 & 개성 검증 (보통)', styleNormalResults);
-  printSection('4. 난이도 × 성향 교차 검증', crossResults);
+  printSection('4. 성향 밸런스 & 과잉패스 해소 검증 (입문)', styleBeginnerResults);
+  printSection('5. 난이도 × 성향 교차 검증', crossResults);
 
   console.log(
     `\n완료: 총 ${totalMatches.toLocaleString()}매치 (${totalRounds.toLocaleString()}라운드) 소요 시간 ${elapsedSec}초`,

@@ -64,11 +64,11 @@ const STYLE_PROFILES: Record<PlayStyle, StyleProfile> = {
     grandTichuThresholdOffset: 0,
     smallTichuThresholdOffset: -5,
     smallTichuTurnBonus: 0.4,
-    partnerSupportBias: -6,
-    passThresholdOffset: -8,
-    highCardSpendOffset: 2,
-    multiCardLeadBonus: 3.5,
-    oppDangerDefenseBonus: 2,
+    partnerSupportBias: -8,
+    passThresholdOffset: -4,
+    highCardSpendOffset: 3,
+    multiCardLeadBonus: 3.2,
+    oppDangerDefenseBonus: 0,
     bombPointThreshold: 20,
     bombUrgencyBonus: 14,
   },
@@ -85,14 +85,16 @@ const STYLE_PROFILES: Record<PlayStyle, StyleProfile> = {
     bombUrgencyBonus: 0,
   },
   defensive: {
+    // 수비적 = '이길 트릭도 멍하니 참는 소극성'이 아니라
+    // '안전한 티츄 · 파트너 지원(교환/개/양보) · 점수/위험 상대 차단 · 카운터 폭탄' 중심의 안정형 팀플레이!
     grandTichuThresholdOffset: 6,
     smallTichuThresholdOffset: 8,
     smallTichuTurnBonus: -0.5,
-    partnerSupportBias: 14,
-    passThresholdOffset: 7,
-    highCardSpendOffset: -4,
-    multiCardLeadBonus: -1.5,
-    oppDangerDefenseBonus: 4,
+    partnerSupportBias: 18,
+    passThresholdOffset: 2,
+    highCardSpendOffset: -2,
+    multiCardLeadBonus: -0.8,
+    oppDangerDefenseBonus: 12,
     bombPointThreshold: 48,
     bombUrgencyBonus: -10,
   },
@@ -1089,9 +1091,9 @@ export function decideTurnAction(view: AiView): AiTurnDecision {
   const iCalledTichu = view.tichuCalls[seat] !== 'none';
   const anyOppDangerous = opponents.some(
     (opp) =>
-      (view.difficulty !== 'beginner' &&
-        view.handCounts[opp] > 0 &&
-        view.handCounts[opp] <= (view.difficulty === 'hard' ? 3 : 2)) ||
+      (view.handCounts[opp] > 0 &&
+        view.handCounts[opp] <=
+          (view.difficulty === 'hard' ? 3 : view.difficulty === 'normal' ? 2 : 1)) ||
       (view.difficulty === 'hard' && view.tichuCalls[opp] !== 'none' && view.handCounts[opp] > 0),
   );
   const trickPoints = sumCardPoints(trick.pile);
@@ -1179,7 +1181,10 @@ export function decideTurnAction(view: AiView): AiTurnDecision {
     }
   }
 
-  // 패스 기준선 비교: 난이도별 점수 스케일에 맞춘 기준선(숙련 2 / 보통 4 / 입문 11) + 성향 편차
+  // 패스 기준선 비교: 어떤 성향·난이도라도 이길 수 있는 정상 트릭을 어이없이 참지 않도록 기준선 정상화!
+  // - 입문: 기본 6 (수비 성향 +1 → 7; 일반 카드는 11~15점이므로 정상 응수하며, 상대 1장·25점+ 트릭은 적극 차단)
+  // - 보통: 기본 4 (공격 2 / 균형 4 / 수비 5)
+  // - 숙련: 기본 2 (공격 -2 / 균형 2 / 수비 4)
   const profile = STYLE_PROFILES[view.playStyle];
   const basePassThreshold =
     partnerIsWinning
@@ -1192,14 +1197,14 @@ export function decideTurnAction(view: AiView): AiTurnDecision {
         ? -28
         : anyOppDangerous
           ? -24
-          : trickPoints >= 15 && view.difficulty !== 'beginner'
+          : trickPoints >= (view.difficulty === 'beginner' ? 25 : 15)
             ? -16
             : view.difficulty === 'hard'
               ? 2
               : view.difficulty === 'normal'
                 ? 4
-                : 11;
-  const stylePassScale = view.difficulty === 'hard' ? 1.0 : 0.45;
+                : 6;
+  const stylePassScale = view.difficulty === 'hard' ? 1.0 : 0.5;
   const scaledStylePass = Math.round(profile.passThresholdOffset * stylePassScale);
   const effectiveStylePassOffset =
     anyOppDangerous || trickPoints >= 15 || hardOneTwoUrgency
@@ -1295,7 +1300,7 @@ function chooseLeadCombo(view: AiView, legalPlays: Combination[]): Combination {
 
     // 다장 족보 선호: 명확한 3단계 단조 격차 (입문 1.8 ≪ 보통 3.5 ≪ 숙련 7.8) + 성향 편차!
     const baseMultiWeight = difficulty === 'hard' ? 7.8 : difficulty === 'normal' ? 3.5 : 1.8;
-    const styleMultiScale = difficulty === 'hard' ? 1.0 : difficulty === 'normal' ? 0.15 : 0.12;
+    const styleMultiScale = difficulty === 'hard' ? 1.0 : difficulty === 'normal' ? 0.06 : 0.05;
     const isSafeMultiForStyle =
       combo.length >= 2 && !combo.isBomb && combo.phoenixAsRank === null && combo.mainRank <= 11;
     const rawStyleMulti = isSafeMultiForStyle
@@ -1491,19 +1496,19 @@ function scoreFollowCombo(
     score += 7;
   }
 
-  // 수비 성향: 0점 중립 트릭에서 K/A 같은 최상위 카드 소모를 아껴 후반·점수 트릭에 집중 (봉황으로 A를 잡는 황금 효율은 예외!)
-  const isPhoenixOverHigh =
-    combo.type === 'single' && combo.cards[0].special === 'phoenix' && current.mainRank >= 13;
+  // 수비 성향: 초반 0점 트릭에서 낮은 카드(≤9) 위에 A를 성급하게 태우는 과소비만 살짝 자제
+  // (입문에서는 과잉 패스를 막기 위해 미적용, Q/K 위 응수나 점수/위험 트릭은 정상적으로 이김!)
   if (
     playStyle === 'defensive' &&
-    !isPhoenixOverHigh &&
+    difficulty !== 'beginner' &&
     !anyOppDangerous &&
     !hardOneTwoUrgency &&
-    trickPoints < 10 &&
-    combo.mainRank >= 13 &&
-    myHand.length > 4
+    trickPoints === 0 &&
+    combo.mainRank >= 14 &&
+    current.mainRank <= 9 &&
+    myHand.length > 6
   ) {
-    score -= difficulty === 'hard' ? 7 : 5;
+    score -= difficulty === 'hard' ? 5 : 4;
   }
 
   // 5) 특수 카드(용·봉황) 및 하이카드 점수 가치 정밀 제어!
@@ -1579,14 +1584,21 @@ function scoreFollowCombo(
     } else if (combo.length === 2 && current.mainRank <= 9 && myHand.length > 6) {
       score -= 18;
     }
-  } else if (combo.mainRank >= 13 && !anyOppDangerous && !hardOneTwoUrgency && trickPoints < 15) {
-    // 수비적 성향은 평범한 0점 트릭에서 K·A 소비를 아낌, 공격적은 적극 투입
-    score += Math.round(profile.highCardSpendOffset * 0.7);
+  } else if (
+    difficulty !== 'beginner' &&
+    combo.mainRank >= 14 &&
+    current.mainRank <= 9 &&
+    !anyOppDangerous &&
+    !hardOneTwoUrgency &&
+    trickPoints < 10
+  ) {
+    // 초반 낮은 트릭에서의 A 투입 적극성만 성향별로 살짝 조절 (K·Q·A 정상 응수를 막지 않음)
+    score += Math.round(profile.highCardSpendOffset * 0.5);
   }
 
-  // 6) 점수 트릭 / 위험한 상대 견제 / 원투 공방 보너스 (입문은 미적용)
+  // 6) 점수 트릭 / 위험한 상대 견제 / 원투 공방 보너스 (수비 성향은 점수 방어·위험 상대 차단에 적극 가담!)
   if (anyOppDangerous || hardOneTwoUrgency) {
-    score += (difficulty === 'hard' ? 36 : difficulty === 'normal' ? 14 : 0) + profile.oppDangerDefenseBonus;
+    score += (difficulty === 'hard' ? 36 : difficulty === 'normal' ? 16 : 12) + profile.oppDangerDefenseBonus;
     // 숙련: 상대가 위험하거나 원투 공방일 땐 보스 카드로 확실히 선을 끊어옴
     if (
       difficulty === 'hard' &&
@@ -1598,10 +1610,10 @@ function scoreFollowCombo(
     }
   }
   if (trickPoints >= 15 && difficulty !== 'beginner' && !(difficulty === 'hard' && isDragonPlay)) {
-    // 숙련은 용이 아닌 카드로 고득점 트릭(15점+/25점+)을 정밀하게 사냥!
+    // 숙련·수비는 용이 아닌 카드로 고득점 트릭(15점+/25점+)을 적극 방어·사냥!
     const hardPointBonus = difficulty === 'hard' ? (trickPoints >= 25 ? 26 : 16) : 0;
-    const normalPointBonus = difficulty === 'normal' ? 5 : 0;
-    score += normalPointBonus + hardPointBonus + (playStyle === 'defensive' ? 5 : playStyle === 'aggressive' ? 4 : 0);
+    const normalPointBonus = difficulty === 'normal' ? 6 : 0;
+    score += normalPointBonus + hardPointBonus + (playStyle === 'defensive' ? 10 : playStyle === 'aggressive' ? 4 : 0);
   }
 
   // 7) 내가 티츄를 불렀으면 적극적으로 선을 쟁취
