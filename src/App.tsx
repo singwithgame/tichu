@@ -20,6 +20,7 @@ import {
   loadPreferences,
   loadSavedGameState,
   loadStats,
+  recordCompletedRoundsBehavior,
   recordMatchIntoStats,
   resetStats,
   saveGameState,
@@ -69,22 +70,36 @@ export function App() {
     savePreferences(prefs);
   }, [prefs]);
 
-  // 진행 중인 게임 자동 저장 & 매치 종료 시 로컬 전적 기록
+  // 진행 중인 게임 자동 저장, 완료 라운드 성향 행동 누적 & 매치 종료 시 로컬 전적 기록
   const handleGameStateChange = useCallback((nextState: GameState) => {
-    if (nextState.phase === 'match_over' && !nextState.statsRecorded) {
-      const updatedStats = recordMatchIntoStats(nextState);
+    let workingState = nextState;
+
+    // 라운드가 새로 완료되었으면 매치 종료 전이라도 성향 분석용 행동 통계를 1회만 즉시 반영
+    const recordedRounds = workingState.behaviorRecordedRounds ?? 0;
+    if (workingState.roundHistory.length > recordedRounds) {
+      const { stats: behaviorStats, recordedRounds: nextRecordedRounds } =
+        recordCompletedRoundsBehavior(workingState);
+      setStats(behaviorStats);
+      workingState = {
+        ...workingState,
+        behaviorRecordedRounds: nextRecordedRounds,
+      };
+    }
+
+    if (workingState.phase === 'match_over' && !workingState.statsRecorded) {
+      const updatedStats = recordMatchIntoStats(workingState);
       setStats(updatedStats);
-      const marked: GameState = { ...nextState, statsRecorded: true };
+      const marked: GameState = { ...workingState, statsRecorded: true };
       setActiveGame(marked);
       clearSavedGameState();
       setSavedGame(null);
       return;
     }
 
-    setActiveGame(nextState);
-    if (nextState.phase !== 'match_over') {
-      saveGameState(nextState);
-      setSavedGame(nextState);
+    setActiveGame(workingState);
+    if (workingState.phase !== 'match_over') {
+      saveGameState(workingState);
+      setSavedGame(workingState);
     }
   }, []);
 

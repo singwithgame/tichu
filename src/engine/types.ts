@@ -152,6 +152,8 @@ export interface RoundScoreBreakdown {
   bombsUsed: { our: number; opp: number };
   /** 라운드 종료 시 각 좌석의 획득 트릭 점수 및 남은 손패 점수 (정산표 복기용) */
   seatPoints?: Record<Seat, { wonTrickPoints: number; remainingHandPoints: number }>;
+  /** 이번 라운드 사용자(좌석 0)의 플레이 성향 행동 집계 */
+  playerBehavior?: PlayerBehaviorStats;
   /** 라운드 최종 득점 합계 */
   roundTotal: { our: number; opp: number };
   /** 라운드 반영 후 누적 총점 */
@@ -222,6 +224,8 @@ export interface GameState {
   playedCardsPublic: Card[];
   /** 이번 라운드 동안 팀별 폭탄 사용 개수 */
   bombsUsedThisRound: { our: number; opp: number };
+  /** 현재 라운드에서 누적 중인 사용자(좌석 0)의 성향 행동 집계 */
+  currentRoundBehavior?: PlayerBehaviorStats;
   /** 최근 액션 로그 (간단한 상황 안내용) */
   lastActionText: string;
   /** 라운드 종료 시 정산 결과 */
@@ -232,6 +236,46 @@ export interface GameState {
   matchWinner: Team | null;
   /** 통계 중복 저장 방지 플래그 */
   statsRecorded: boolean;
+  /** 성향 행동 통계에 이미 반영된 완료 라운드 수 (중복 누적 방지) */
+  behaviorRecordedRounds?: number;
+}
+
+/** 사용자(좌석 0)의 플레이 성향 분석용 누적 행동 지표 */
+export interface PlayerBehaviorStats {
+  /** 행동 데이터가 수집된 완료 라운드 수 */
+  roundsTracked: number;
+  /** 내가 스몰/라지 티츄를 선언한 횟수 */
+  tichuCalls: number;
+  /** 내가 라지 티츄를 선언한 횟수 */
+  grandTichuCalls: number;
+  /** 내가 선언한 티츄에 성공한 횟수 */
+  tichuSuccesses: number;
+  /** 내가 선공으로 낸 총 횟수 (개 제외) */
+  leadPlays: number;
+  /** 선공 시 2장 이상 조합으로 출격한 횟수 */
+  multiCardLeads: number;
+  /** 상대 트릭을 내 일반 패로 이길 수 있었던 자발적 기회 수 (소원 강제 제외) */
+  oppFollowOpportunities: number;
+  /** 상대 트릭을 이길 수 있을 때 실제로 응수한 횟수 */
+  oppFollowPlays: number;
+  /** 카드 교환을 완료한 라운드 수 */
+  exchangesCount: number;
+  /** 파트너에게 고가치 카드(용·봉황·개·A·K)를 건넨 횟수 */
+  partnerGoodExchanges: number;
+  /** 파트너가 이기고 있는 트릭을 내 일반 패로 덮을 수 있었던 기회 수 */
+  partnerFollowOpportunities: number;
+  /** 파트너가 이기고 있는 트릭에 패스(양보)한 횟수 */
+  partnerYields: number;
+  /** 개(Dog)를 내어 파트너에게 선을 넘긴 횟수 */
+  dogPlays: number;
+  /** 내가 사용한 총 폭탄 횟수 */
+  bombsPlayed: number;
+  /** 내 차례가 아닐 때 폭탄으로 끼어든 횟수 */
+  interruptBombs: number;
+  /** 고득점(15점+) 트릭 또는 상대 2장 이하 위기에서 이길 수 있었던 기회 수 */
+  clutchDefenseOpportunities: number;
+  /** 그 위기 상황에서 실제로 막아낸 횟수 */
+  clutchDefensePlays: number;
 }
 
 /** 나의 라운드별 완주 등수(1~4등) 누적 횟수 */
@@ -257,4 +301,6 @@ export interface LocalStats {
   smallTichuSucceeded: number;
   grandTichuAttempted: number;
   grandTichuSucceeded: number;
+  /** 사용자(좌석 0) 플레이 성향 분석용 행동 누적 통계 */
+  behavior?: PlayerBehaviorStats;
 }

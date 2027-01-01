@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, Copy } from 'lucide-react';
+import { analyzePlayerPlaystyle } from '../engine/playstyleAnalysis';
 import type { LocalStats } from '../engine/types';
 import { formatStatsForShare } from '../utils/storage';
 import { ModalDialog } from './ModalDialog';
@@ -44,6 +45,11 @@ export function StatsModal({ open, stats, onClose, onReset }: StatsModalProps) {
   const ranks = stats.finishRankCounts ?? { 1: 0, 2: 0, 3: 0, 4: 0 };
   const totalRanked = ranks[1] + ranks[2] + ranks[3] + ranks[4];
   const unrankedOneTwoLoss = Math.max(0, stats.roundsPlayed - totalRanked);
+  const playstyle = analyzePlayerPlaystyle(stats.behavior);
+  const playstyleProgressPct = Math.min(
+    100,
+    Math.round((playstyle.roundsTracked / playstyle.minRounds) * 100),
+  );
 
   const handleClose = () => {
     setConfirmingReset(false);
@@ -164,6 +170,100 @@ export function StatsModal({ open, stats, onClose, onReset }: StatsModalProps) {
           </div>
         </div>
 
+        {/* 나의 플레이 성향 분석 */}
+        <div
+          className="stat-box stat-box--wide playstyle-card"
+          data-testid="stat-playstyle-card"
+        >
+          <div className="playstyle-card__head">
+            <span className="stat-box__label">나의 플레이 성향</span>
+            {playstyle.ready ? (
+              <span
+                className={`playstyle-badge playstyle-badge--${playstyle.style}`}
+                data-testid="stat-playstyle-badge"
+              >
+                {playstyle.styleLabel}
+              </span>
+            ) : (
+              <span className="playstyle-badge playstyle-badge--pending" data-testid="stat-playstyle-badge">
+                수집 중 {playstyle.roundsTracked}/{playstyle.minRounds}R
+              </span>
+            )}
+          </div>
+
+          {!playstyle.ready ? (
+            <div className="playstyle-collecting" data-testid="stat-playstyle-collecting">
+              <div
+                className="playstyle-progress"
+                role="progressbar"
+                aria-label="성향 분석 라운드 수집 진행도"
+                aria-valuenow={playstyle.roundsTracked}
+                aria-valuemin={0}
+                aria-valuemax={playstyle.minRounds}
+              >
+                <span
+                  className="playstyle-progress__fill"
+                  style={{ inlineSize: `${playstyleProgressPct}%` }}
+                />
+              </div>
+              <p className="playstyle-card__summary">{playstyle.summary}</p>
+            </div>
+          ) : (
+            <div className="playstyle-result" data-testid="stat-playstyle-result">
+              <div className="playstyle-headline">
+                <strong className="playstyle-headline__archetype" data-testid="stat-playstyle-archetype">
+                  {playstyle.archetype}
+                </strong>
+                <span className="playstyle-headline__sample">
+                  누적 {playstyle.roundsTracked}라운드 기준
+                </span>
+              </div>
+              <p className="playstyle-card__summary">{playstyle.summary}</p>
+
+              <div className="playstyle-spectrum">
+                <div className="playstyle-spectrum__labels">
+                  <span>수비 · 서포트</span>
+                  <span>균형</span>
+                  <span>공격 · 주도</span>
+                </div>
+                <div
+                  className="playstyle-spectrum__track"
+                  role="meter"
+                  aria-label="공격 성향 스펙트럼 지수"
+                  aria-valuenow={playstyle.styleIndex}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuetext={`${playstyle.styleLabel} (공격 지수 ${playstyle.styleIndex})`}
+                >
+                  <span className="playstyle-spectrum__midline" aria-hidden="true" />
+                  <span
+                    className={`playstyle-spectrum__thumb is-${playstyle.style}`}
+                    style={{ insetInlineStart: `${playstyle.styleIndex}%` }}
+                    title={`공격 지수 ${playstyle.styleIndex}`}
+                  />
+                </div>
+              </div>
+
+              <div className="playstyle-axes">
+                {playstyle.axes.map((axis) => (
+                  <div key={axis.key} className="playstyle-axis">
+                    <div className="playstyle-axis__head">
+                      <span className="playstyle-axis__label">{axis.label}</span>
+                      <span className="playstyle-axis__detail">{axis.detail}</span>
+                    </div>
+                    <div className="playstyle-axis__bar" aria-hidden="true">
+                      <span
+                        className={`playstyle-axis__fill is-${axis.key}`}
+                        style={{ inlineSize: `${axis.hasData ? axis.score : 0}%` }}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+
         <div className="stat-box">
           <span className="stat-box__label">스몰 티츄 성공률</span>
           <strong className="stat-box__value">
@@ -199,7 +299,11 @@ export function StatsModal({ open, stats, onClose, onReset }: StatsModalProps) {
             type="button"
             className="btn btn--ghost-danger btn--sm"
             onClick={() => setConfirmingReset(true)}
-            disabled={stats.matchesPlayed === 0 && stats.roundsPlayed === 0}
+            disabled={
+              stats.matchesPlayed === 0 &&
+              stats.roundsPlayed === 0 &&
+              playstyle.roundsTracked === 0
+            }
           >
             전적 초기화
           </button>

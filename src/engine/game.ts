@@ -4,8 +4,13 @@ import {
   canBeat,
   detectCombination,
   doesPlayFulfillWish,
+  generateAllLegalPlays,
   mustFulfillWish,
 } from './combos';
+import {
+  createEmptyBehaviorStats,
+  normalizeBehaviorStats,
+} from './playstyleAnalysis';
 import {
   createDeck,
   createRng,
@@ -28,6 +33,7 @@ import type {
   ExchangeSelection,
   GameState,
   PlayStyle,
+  PlayerBehaviorStats,
   RoundScoreBreakdown,
   Seat,
   SeatDifficulties,
@@ -74,6 +80,50 @@ function createEmptyTrick(): TrickState {
     passedSeats: [],
     history: [],
   };
+}
+
+/** 파트너에게 건네는 교환 카드가 고가치 서포트 카드(개·봉황·용·K·A)인지 판별 */
+function isPartnerSupportCard(card: Card): boolean {
+  return (
+    card.special === 'dog' ||
+    card.special === 'phoenix' ||
+    card.special === 'dragon' ||
+    card.rank >= 13
+  );
+}
+
+/** 고득점(15점 이상) 트릭이거나 상대 중 1명이 2장 이하인 위기 견제 상황인지 판별 */
+function isClutchDefenseSituation(state: GameState): boolean {
+  if (
+    state.trick.currentCombo === null ||
+    state.trick.lastPlayer === null ||
+    getTeam(state.trick.lastPlayer) !== 'opp'
+  ) {
+    return false;
+  }
+  return (
+    sumCardPoints(state.trick.pile) >= 15 ||
+    state.hands[1].length <= 2 ||
+    state.hands[3].length <= 2
+  );
+}
+
+/** 사용자(좌석 0)의 정규 후공 차례에 소원 강제 없이 일반 패(폭탄 제외)로 이길 선택지가 있는지 확인 */
+function hasVoluntaryNonBombPlay(state: GameState): boolean {
+  if (state.currentTurn !== 0 || state.trick.currentCombo === null) {
+    return false;
+  }
+  if (
+    state.activeWish !== null &&
+    mustFulfillWish(state.hands[0], state.trick.currentCombo, state.activeWish)
+  ) {
+    return false;
+  }
+  return generateAllLegalPlays(
+    state.hands[0],
+    state.trick.currentCombo,
+    state.activeWish,
+  ).some((c) => !c.isBomb);
 }
 
 /** 특정 좌석 이후 반시계 방향으로 손패가 남아 있는 다음 플레이어 반환 */
@@ -130,11 +180,13 @@ export function createMatch(
       },
       playedCardsPublic: [],
       bombsUsedThisRound: { our: 0, opp: 0 },
+      currentRoundBehavior: createEmptyBehaviorStats(),
       lastActionText: '새 게임이 시작되었습니다. 처음 8장을 보고 라지 티츄 여부를 결정하세요.',
       lastRoundBreakdown: null,
       roundHistory: [],
       matchWinner: null,
       statsRecorded: false,
+      behaviorRecordedRounds: 0,
     },
     seed,
   );
@@ -183,6 +235,7 @@ export function dealRound(prevState: GameState, seed?: number): GameState {
     },
     playedCardsPublic: [],
     bombsUsedThisRound: { our: 0, opp: 0 },
+    currentRoundBehavior: createEmptyBehaviorStats(),
     lastActionText: `${nextRound}라운드 시작 — 8장을 확인하고 라지 티츄 선언 여부를 선택하세요.`,
     lastRoundBreakdown: null,
   };
@@ -322,6 +375,14 @@ export function submitAllExchanges(
     fromRight: exchangeMemory[0].receivedFrom[getRightSeat(0)]!,
   };
 
+  const baseBehavior = normalizeBehaviorStats(state.currentRoundBehavior);
+  const nextBehavior: PlayerBehaviorStats = {
+    ...baseBehavior,
+    exchangesCount: baseBehavior.exchangesCount + 1,
+    partnerGoodExchanges:
+      baseBehavior.partnerGoodExchanges + (isPartnerSupportCard(selections[0].toPartner) ? 1 : 0),
+  };
+
   return {
     ...state,
     phase: skipReview ? 'playing' : 'exchange_review',
@@ -329,6 +390,7 @@ export function submitAllExchanges(
     currentTurn: mahjongHolder,
     myReceivedExchange,
     exchangeMemory,
+    currentRoundBehavior: nextBehavior,
     lastActionText: skipReview
       ? `교환 완료! 참새를 가진 ${SEAT_NAMES_KO[mahjongHolder]}부터 선공합니다.`
       : '교환된 카드 3장을 확인하세요. 준비되면 게임을 시작합니다.',
@@ -499,6 +561,42 @@ export function playCards(
       }
     : prevBombs;
 
+  // 사용자(좌석 0) 플레이 성향 행동 집계 (AI 좌석에는 실행하지 않아 성능 영향 0)
+  let currentRoundBehavior = state.currentRoundBehavior
+    ? { ...state.currentRoundBehavior }
+    : createEmptyBehaviorStats();
+  if (seat === 0) {
+    if (combo.isBomb) {
+      currentRoundBehavior.bombsPlayed += 1;
+      if (isBombInterrupt) {
+        currentRoundBehavior.interruptBombs += 1;
+      }
+    }
+    if (combo.type === 'dog') {
+      currentRoundBehavior.dogPlays += 1;
+    } else if (state.trick.currentCombo === null) {
+      currentRoundBehavior.leadPlays += 1;
+      if (combo.length >= 2) {
+        currentRoundBehavior.multiCardLeads += 1;
+      }
+    } else if (
+      state.currentTurn === 0 &&
+      state.trick.lastPlayer !== null &&
+      hasVoluntaryNonBombPlay(state)
+    ) {
+      if (getTeam(state.trick.lastPlayer) === 'opp') {
+        currentRoundBehavior.oppFollowOpportunities += 1;
+        currentRoundBehavior.oppFollowPlays += 1;
+        if (isClutchDefenseSituation(state)) {
+          currentRoundBehavior.clutchDefenseOpportunities += 1;
+          currentRoundBehavior.clutchDefensePlays += 1;
+        }
+      } else if (state.trick.lastPlayer === 2) {
+        currentRoundBehavior.partnerFollowOpportunities += 1;
+      }
+    }
+  }
+
   // 참새 소원 충족 여부 확인
   let activeWish = state.activeWish;
   let wishFulfilledText = '';
@@ -529,6 +627,7 @@ export function playCards(
       hands,
       hasPlayedCard,
       playedCardsPublic,
+      currentRoundBehavior,
       finishOrder,
       activeWish,
       trick: isOneTwo || isThreeOut ? dogTrick : createEmptyTrick(),
@@ -572,6 +671,7 @@ export function playCards(
     hasPlayedCard,
     playedCardsPublic,
     bombsUsedThisRound,
+    currentRoundBehavior,
     finishOrder,
     activeWish,
     trick: updatedTrick,
@@ -680,8 +780,34 @@ export function passTurn(state: GameState, seat: Seat): GameState {
     ? [...state.trick.passedSeats]
     : [...state.trick.passedSeats, seat];
 
-  const activeSeats = getActiveSeats(state.hands);
-  const lastPlayer = state.trick.lastPlayer!;
+  // 사용자(좌석 0) 자발적 패스 / 파트너 양보 / 위기 방어 포기 집계
+  let currentRoundBehavior = state.currentRoundBehavior
+    ? { ...state.currentRoundBehavior }
+    : createEmptyBehaviorStats();
+  if (
+    seat === 0 &&
+    state.trick.currentCombo !== null &&
+    state.trick.lastPlayer !== null &&
+    hasVoluntaryNonBombPlay(state)
+  ) {
+    if (getTeam(state.trick.lastPlayer) === 'opp') {
+      currentRoundBehavior.oppFollowOpportunities += 1;
+      if (isClutchDefenseSituation(state)) {
+        currentRoundBehavior.clutchDefenseOpportunities += 1;
+      }
+    } else if (state.trick.lastPlayer === 2) {
+      currentRoundBehavior.partnerFollowOpportunities += 1;
+      currentRoundBehavior.partnerYields += 1;
+    }
+  }
+
+  const stateWithBehavior: GameState = {
+    ...state,
+    currentRoundBehavior,
+  };
+
+  const activeSeats = getActiveSeats(stateWithBehavior.hands);
+  const lastPlayer = stateWithBehavior.trick.lastPlayer!;
 
   // 마지막으로 낸 사람 외의 모든 활성 플레이어가 패스했는지 확인
   const allOthersPassed = activeSeats.every(
@@ -689,12 +815,12 @@ export function passTurn(state: GameState, seat: Seat): GameState {
   );
 
   if (!allOthersPassed) {
-    const nextTurn = getNextActiveSeat(state.hands, seat);
+    const nextTurn = getNextActiveSeat(stateWithBehavior.hands, seat);
     return {
-      ...state,
+      ...stateWithBehavior,
       currentTurn: nextTurn,
       trick: {
-        ...state.trick,
+        ...stateWithBehavior.trick,
         passedSeats,
       },
       lastActionText: `${SEAT_NAMES_KO[seat]} 패스`,
@@ -703,29 +829,29 @@ export function passTurn(state: GameState, seat: Seat): GameState {
 
   // 트릭 종료: lastPlayer가 트릭 승리!
   const winner = lastPlayer;
-  const winningCombo = state.trick.currentCombo!;
-  const pile = [...state.trick.pile];
+  const winningCombo = stateWithBehavior.trick.currentCombo!;
+  const pile = [...stateWithBehavior.trick.pile];
   const nextLeader =
-    state.hands[winner].length > 0
+    stateWithBehavior.hands[winner].length > 0
       ? winner
-      : getNextActiveSeat(state.hands, winner);
+      : getNextActiveSeat(stateWithBehavior.hands, winner);
 
   // 용 싱글로 트릭을 이긴 경우: 공식 규칙에 따라 상대 팀 중 1명에게 트릭 전체를 양도
   const wonWithDragon =
     winningCombo.type === 'single' && winningCombo.cards[0].special === 'dragon';
 
   if (wonWithDragon) {
-    return handleDragonTrickWin(state, winner, pile, nextLeader, false);
+    return handleDragonTrickWin(stateWithBehavior, winner, pile, nextLeader, false);
   }
 
   // 일반 트릭 회수
   const wonTricks = {
-    ...state.wonTricks,
-    [winner]: [...state.wonTricks[winner], ...pile],
+    ...stateWithBehavior.wonTricks,
+    [winner]: [...stateWithBehavior.wonTricks[winner], ...pile],
   };
 
   return {
-    ...state,
+    ...stateWithBehavior,
     wonTricks,
     trick: createEmptyTrick(),
     currentTurn: nextLeader,
@@ -911,6 +1037,16 @@ export function finalizeRound(state: GameState): GameState {
     },
   };
 
+  const baseBehavior = normalizeBehaviorStats(state.currentRoundBehavior);
+  const myCall = state.tichuCalls[0];
+  const playerBehavior: PlayerBehaviorStats = {
+    ...baseBehavior,
+    roundsTracked: 1,
+    tichuCalls: myCall !== 'none' ? 1 : 0,
+    grandTichuCalls: myCall === 'grand' ? 1 : 0,
+    tichuSuccesses: myCall !== 'none' && firstPlaceSeat === 0 ? 1 : 0,
+  };
+
   const breakdown: RoundScoreBreakdown = {
     roundNumber: state.roundNumber,
     oneTwoTeam,
@@ -919,6 +1055,7 @@ export function finalizeRound(state: GameState): GameState {
     tichuAdjustments,
     bombsUsed,
     seatPoints,
+    playerBehavior,
     roundTotal,
     cumulativeScores,
   };

@@ -2405,6 +2405,234 @@ dialog.tichu-dialog::backdrop {
   font-variant-numeric: tabular-nums;
 }
 
+/* 나의 플레이 성향 분석 카드 */
+.playstyle-card {
+  gap: 8px;
+}
+
+.playstyle-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.playstyle-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+}
+
+.playstyle-badge--aggressive {
+  background: rgba(238, 108, 92, 0.18);
+  border: 1px solid rgba(238, 108, 92, 0.45);
+  color: #ff9a8d;
+}
+
+.playstyle-badge--balanced {
+  background: rgba(212, 175, 55, 0.18);
+  border: 1px solid rgba(212, 175, 55, 0.45);
+  color: var(--gold-bright);
+}
+
+.playstyle-badge--defensive {
+  background: rgba(68, 209, 158, 0.18);
+  border: 1px solid rgba(68, 209, 158, 0.45);
+  color: #7ee8c1;
+}
+
+.playstyle-badge--pending {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.playstyle-collecting,
+.playstyle-result {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.playstyle-progress {
+  inline-size: 100%;
+  block-size: 7px;
+  border-radius: 999px;
+  overflow: clip;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.playstyle-progress__fill {
+  display: block;
+  block-size: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--our-accent), var(--gold-bright));
+  transition: inline-size 0.25s ease;
+}
+
+.playstyle-headline {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.playstyle-headline__archetype {
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+.playstyle-headline__sample {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.playstyle-card__summary {
+  margin: 0;
+  font-size: 0.77rem;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+
+.playstyle-spectrum {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-block: 2px;
+}
+
+.playstyle-spectrum__labels {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.69rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.playstyle-spectrum__track {
+  position: relative;
+  inline-size: 100%;
+  block-size: 8px;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    rgba(68, 209, 158, 0.55) 0%,
+    rgba(212, 175, 55, 0.45) 50%,
+    rgba(238, 108, 92, 0.6) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.playstyle-spectrum__midline {
+  position: absolute;
+  inset-inline-start: 50%;
+  inset-block: -2px;
+  inline-size: 1px;
+  background: rgba(255, 255, 255, 0.35);
+}
+
+.playstyle-spectrum__thumb {
+  position: absolute;
+  inset-block-start: 50%;
+  inline-size: 14px;
+  block-size: 14px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  border: 2px solid #0b0e14;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.28), 0 2px 6px rgba(0, 0, 0, 0.45);
+}
+
+.playstyle-spectrum__thumb.is-aggressive {
+  background: #ff8a7a;
+}
+
+.playstyle-spectrum__thumb.is-balanced {
+  background: var(--gold-bright);
+}
+
+.playstyle-spectrum__thumb.is-defensive {
+  background: #5ee3b3;
+}
+
+.playstyle-axes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 12px;
+  padding-block-start: 4px;
+}
+
+@media (max-width: 480px) {
+  .playstyle-axes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.playstyle-axis {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.playstyle-axis__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.playstyle-axis__label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.playstyle-axis__detail {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+.playstyle-axis__bar {
+  inline-size: 100%;
+  block-size: 5px;
+  border-radius: 999px;
+  overflow: clip;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.playstyle-axis__fill {
+  display: block;
+  block-size: 100%;
+  border-radius: inherit;
+  transition: inline-size 0.25s ease;
+}
+
+.playstyle-axis__fill.is-tichu {
+  background: #f08a6c;
+}
+
+.playstyle-axis__fill.is-tempo {
+  background: var(--gold-bright);
+}
+
+.playstyle-axis__fill.is-support {
+  background: var(--our-accent);
+}
+
+.playstyle-axis__fill.is-clutch {
+  background: #7da8e8;
+}
+
 /* ==========================================================================
    전체 라운드 점수표 (RoundScoreTable & ScoreHistoryModal)
    ========================================================================== */

@@ -1,5 +1,11 @@
 // 오프라인 로컬 저장소 관리: 진행 중인 매치 자동 저장, 좌석별 난이도, 게임 설정, 로컬 전적 통계
 
+import {
+  analyzePlayerPlaystyle,
+  createEmptyBehaviorStats,
+  mergeBehaviorStats,
+  normalizeBehaviorStats,
+} from '../engine/playstyleAnalysis';
 import type {
   GameState,
   LocalStats,
@@ -88,6 +94,7 @@ export const EMPTY_STATS: LocalStats = {
   smallTichuSucceeded: 0,
   grandTichuAttempted: 0,
   grandTichuSucceeded: 0,
+  behavior: createEmptyBehaviorStats(),
 };
 
 function safeGetItem(key: string): string | null {
@@ -152,6 +159,8 @@ export function loadSavedGameState(): GameState | null {
         ...parsed,
         bombsUsedThisRound: parsed.bombsUsedThisRound ?? { our: 0, opp: 0 },
         playStyles: parsed.playStyles ?? { 1: 'balanced', 2: 'balanced', 3: 'balanced' },
+        currentRoundBehavior: normalizeBehaviorStats(parsed.currentRoundBehavior),
+        behaviorRecordedRounds: parsed.behaviorRecordedRounds ?? parsed.roundHistory?.length ?? 0,
       };
     }
     return null;
@@ -214,6 +223,7 @@ export function loadStats(): LocalStats {
     return {
       ...EMPTY_STATS,
       finishRankCounts: { ...EMPTY_STATS.finishRankCounts },
+      behavior: createEmptyBehaviorStats(),
     };
   }
   try {
@@ -225,11 +235,13 @@ export function loadStats(): LocalStats {
         ...EMPTY_STATS.finishRankCounts,
         ...(parsed.finishRankCounts ?? {}),
       },
+      behavior: normalizeBehaviorStats(parsed.behavior),
     };
   } catch {
     return {
       ...EMPTY_STATS,
       finishRankCounts: { ...EMPTY_STATS.finishRankCounts },
+      behavior: createEmptyBehaviorStats(),
     };
   }
 }
@@ -244,6 +256,7 @@ export function resetStats(): LocalStats {
   const fresh: LocalStats = {
     ...EMPTY_STATS,
     finishRankCounts: { ...EMPTY_STATS.finishRankCounts },
+    behavior: createEmptyBehaviorStats(),
   };
   saveStats(fresh);
   return fresh;
@@ -285,18 +298,66 @@ export function formatStatsForShare(stats: LocalStats): string {
     `✨ 원투: 달성 ${stats.oneTwosAchieved}회 · 당함 ${stats.oneTwosConceded}회`,
   ];
 
+  const playstyle = analyzePlayerPlaystyle(stats.behavior);
+  if (playstyle.ready) {
+    lines.push(
+      `🎯 내 성향: ${playstyle.styleLabel} · ${playstyle.archetype} (공격 지수 ${playstyle.styleIndex})`,
+    );
+  }
+
   return lines.join('\n');
+}
+
+/**
+ * 새로 완료된 라운드들의 사용자 행동 데이터를 로컬 통계에 즉시 누적 반영합니다.
+ * 매치가 끝나기 전에도 라운드마다 안전하게 1회씩만 기록됩니다.
+ */
+export function recordCompletedRoundsBehavior(state: GameState): {
+  stats: LocalStats;
+  recordedRounds: number;
+} {
+  const current = loadStats();
+  const alreadyRecorded = state.behaviorRecordedRounds ?? 0;
+  const totalRounds = state.roundHistory.length;
+  if (totalRounds <= alreadyRecorded) {
+    return { stats: current, recordedRounds: alreadyRecorded };
+  }
+
+  let mergedBehavior = normalizeBehaviorStats(current.behavior);
+  let hasDelta = false;
+  for (let i = alreadyRecorded; i < totalRounds; i++) {
+    const roundBehavior = state.roundHistory[i]?.playerBehavior;
+    if (roundBehavior && roundBehavior.roundsTracked > 0) {
+      mergedBehavior = mergeBehaviorStats(mergedBehavior, roundBehavior);
+      hasDelta = true;
+    }
+  }
+
+  if (!hasDelta) {
+    return { stats: current, recordedRounds: totalRounds };
+  }
+
+  const next: LocalStats = {
+    ...current,
+    finishRankCounts: { ...current.finishRankCounts },
+    behavior: mergedBehavior,
+  };
+  saveStats(next);
+  return { stats: next, recordedRounds: totalRounds };
 }
 
 /** 완료된 1000점 매치 결과를 로컬 통계에 반영 */
 export function recordMatchIntoStats(state: GameState): LocalStats {
-  const current = loadStats();
+  const { stats: current, recordedRounds } = recordCompletedRoundsBehavior(state);
   if (state.phase !== 'match_over' || !state.matchWinner) return current;
 
   const next: LocalStats = {
     ...current,
     finishRankCounts: { ...current.finishRankCounts },
+    behavior: normalizeBehaviorStats(current.behavior),
   };
+  // 이미 recordCompletedRoundsBehavior에서 미반영 라운드 행동이 반영되었음 (recordedRounds 기준)
+  void recordedRounds;
   next.matchesPlayed += 1;
   if (state.matchWinner === 'our') {
     next.matchesWon += 1;

@@ -103,6 +103,9 @@ test.describe('솔로 티츄 E2E 실전 검증', () => {
     await page.getByRole('button', { name: '전적' }).click();
     await expect(page.getByRole('heading', { name: '오프라인 전적 통계' })).toBeVisible();
     await expect(page.getByTestId('stat-rank-distribution')).toBeVisible();
+    await expect(page.getByTestId('stat-playstyle-card')).toBeVisible();
+    await expect(page.getByTestId('stat-playstyle-collecting')).toBeVisible();
+    await expect(page.getByTestId('stat-playstyle-badge')).toContainText('수집 중 0/10R');
     await expect(page.getByTestId('stat-rank-1')).toBeVisible();
     await expect(page.getByTestId('stat-rank-4')).toBeVisible();
     await expect(page.getByTestId('stat-onetwo-won')).toBeVisible();
@@ -427,6 +430,25 @@ test.describe('솔로 티츄 E2E 실전 검증', () => {
           smallTichuSucceeded: 7,
           grandTichuAttempted: 3,
           grandTichuSucceeded: 2,
+          behavior: {
+            roundsTracked: 20,
+            tichuCalls: 5,
+            grandTichuCalls: 1,
+            tichuSuccesses: 4,
+            leadPlays: 30,
+            multiCardLeads: 20,
+            oppFollowOpportunities: 40,
+            oppFollowPlays: 36,
+            exchangesCount: 20,
+            partnerGoodExchanges: 7,
+            partnerFollowOpportunities: 12,
+            partnerYields: 6,
+            dogPlays: 2,
+            bombsPlayed: 5,
+            interruptBombs: 4,
+            clutchDefenseOpportunities: 10,
+            clutchDefensePlays: 8,
+          },
         }),
       );
     }, bombScenarioState);
@@ -466,6 +488,9 @@ test.describe('솔로 티츄 E2E 실전 검증', () => {
     await expect(page.getByTestId('stat-rank-1')).toContainText('38%');
     await expect(page.getByTestId('stat-rank-1')).toContainText('15회');
     await expect(page.getByTestId('stat-rank-4')).toContainText('13%');
+    await expect(page.getByTestId('stat-playstyle-result')).toBeVisible();
+    await expect(page.getByTestId('stat-playstyle-badge')).toContainText('공격적');
+    await expect(page.getByTestId('stat-playstyle-archetype')).toContainText('정확한 승부사');
 
     // 클립보드 가로채기로 메신저 공유용 텍스트 복사 내용 및 버튼 피드백 검증
     await page.evaluate(() => {
@@ -490,6 +515,7 @@ test.describe('솔로 티츄 E2E 실전 검증', () => {
     expect(copiedText).toContain('1등 38% (15회)');
     expect(copiedText).toContain('4등 13% (5회)');
     expect(copiedText).toContain('원투:');
+    expect(copiedText).toContain('🎯 내 성향: 공격적');
 
     await page.screenshot({ path: `${SCREENSHOT_DIR}/e2e-stats-modal.png` });
     await page.locator('dialog[open]').getByRole('button', { name: '닫기' }).last().click();
